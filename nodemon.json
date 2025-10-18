@@ -1,0 +1,23 @@
+{
+  "watch": [
+    "*.js",
+    "config/**/*.js",
+    "controllers/**/*.js",
+    "middleware/**/*.js",
+    "repositories/**/*.js",
+    "routes/**/*.js",
+    "services/**/*.js",
+    "database/**/*.js",
+    "models/**/*.js",
+    "utils/**/*.js"
+  ],
+  "ignore": [
+    "node_modules",
+    "prisma/migrations"
+  ],
+  "ext": "js,json",
+  "delay": "1000",
+  "env": {
+    "NODE_ENV": "development"
+  }
+}

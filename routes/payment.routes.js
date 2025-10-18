@@ -1,0 +1,85 @@
+const express = require('express');
+const router = express.Router();
+const PaymentController = require('../controllers/payment.controller');
+const { protect } = require('../middlewares/auth.middlewares');
+const { isCompanyAdmin } = require('../middlewares/role.middleware');
+const validate = require('../middlewares/validation.middleware');
+const { validators } = require('../utils/validators');
+
+/**
+ * Public Routes
+ */
+
+/**
+ * @route   POST /api/payments/paystack/initialize
+ * @desc    Initialize Paystack payment
+ * @access  Public
+ */
+router.post('/paystack/initialize', PaymentController.initializePaystack);
+
+/**
+ * @route   GET /api/payments/paystack/verify/:reference
+ * @desc    Verify Paystack payment
+ * @access  Public
+ */
+router.get('/paystack/verify/:reference', PaymentController.verifyPaystack);
+
+/**
+ * @route   POST /api/payments/paystack/webhook
+ * @desc    Paystack webhook
+ * @access  Public (Paystack)
+ */
+router.post('/paystack/webhook', PaymentController.paystackWebhook);
+
+/**
+ * @route   POST /api/payments/appsnmobile/initialize
+ * @desc    Initialize Appsnmobile payment
+ * @access  Public
+ */
+router.post('/appsnmobile/initialize', PaymentController.initializeAppsnmobile);
+
+/**
+ * @route   GET /api/payments/:id
+ * @desc    Get payment by ID
+ * @access  Public
+ */
+router.get(
+  '/:id',
+  validators.uuidParam,
+  validate,
+  PaymentController.getPaymentById
+);
+
+/**
+ * Protected Routes - Require Authentication
+ */
+router.use(protect);
+router.use(isCompanyAdmin);
+
+/**
+ * @route   GET /api/payments/contest/:contestId/stats
+ * @desc    Get payment statistics
+ * @access  Company Admin (own contests)
+ */
+router.get(
+  '/contest/:contestId/stats',
+  validators.uuidParam,
+  validate,
+  PaymentController.getPaymentStats
+);
+
+/**
+ * @route   GET /api/payments/contest/:contestId
+ * @desc    Get payments for a contest
+ * @access  Company Admin (own contests)
+ */
+router.get(
+  '/contest/:contestId',
+  // validators.uuidParam,
+  validators.uuidContestParam, 
+  validators.paginationQuery,
+  validate,
+  PaymentController.getContestPayments
+);
+
+module.exports = router;

@@ -1,0 +1,391 @@
+// ============================================
+// FINAL PRISMA SCHEMA - HYBRID APPROACH
+// User Registration creates FIRST host
+// Users can create MORE hosts from dashboard
+// ============================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  COMPANY_ADMIN
+  ADMINISTRATOR
+  VOTER
+}
+
+enum ContestStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  MOBILE_MONEY
+  PAYSTACK
+  APPSNMOBILE
+  USSD
+}
+
+// ============================================
+// USER MODEL
+// ============================================
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  phone         String?  @unique
+  password      String
+  firstName     String
+  lastName      String
+  role          UserRole @default(COMPANY_ADMIN)
+  idNumber      String?  @unique
+  isVerified    Boolean  @default(false)
+  
+  // Approval fields
+  isApproved    Boolean  @default(false)
+  approvalStatus ApprovalStatus @default(PENDING)
+  rejectionReason String? @db.Text
+  approvedBy    String?
+  approvedAt    DateTime?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations - User can have MULTIPLE hosts
+  votes         Vote[]
+  payments      Payment[]
+  hosts         Host[]     // ✅ ONE-TO-MANY: User can own multiple hosts
+  
+  @@index([email])
+  @@index([phone])
+  @@index([role])
+  @@index([approvalStatus])
+  @@map("users")
+}
+
+// ============================================
+// HOST MODEL (Multiple per user)
+// ============================================
+model Host {
+  id          String    @id @default(uuid())
+  userId      String    // ✅ Owner of this host/organization
+  name        String
+  email       String
+  phone       String
+  logo        String?
+  description String?   @db.Text
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relations
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contests    Contest[]
+  
+  @@index([userId])
+  @@index([isActive])
+  @@map("hosts")
+}
+
+// ============================================
+// CONTEST MODEL
+// ============================================
+model Contest {
+  id              String        @id @default(uuid())
+  hostId          String        // Which organization/host
+  userId          String        // Owner (for quick filtering)
+  title           String
+  description     String        @db.Text
+  banner          String?
+  startDate       DateTime
+  endDate         DateTime?
+  status          ContestStatus @default(DRAFT)
+  isPaused        Boolean       @default(false)
+  showResults     Boolean       @default(false)
+  votePrice       Float         @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relations
+  host            Host          @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  categories      Category[]
+  votes           Vote[]
+  payments        Payment[]
+  
+  @@index([hostId])
+  @@index([userId])
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
+  @@map("contests")
+}
+
+// ============================================
+// CATEGORY MODEL
+// ============================================
+model Category {
+  id          String       @id @default(uuid())
+  contestId   String
+  userId      String       // Owner (for quick filtering)
+  name        String
+  description String?      @db.Text
+  order       Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  
+  // Relations
+  contest     Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  contestants Contestant[]
+  votes       Vote[]
+  
+  @@index([contestId])
+  @@index([userId])
+  @@index([order])
+  @@map("categories")
+}
+
+// ============================================
+// CONTESTANT MODEL
+// ============================================
+model Contestant {
+  id          String   @id @default(uuid())
+  categoryId  String
+  userId      String   // Owner (for quick filtering)
+  name        String
+  photo       String?
+  bio         String?  @db.Text
+  order       Int      @default(0)
+  voteCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  votes       Vote[]
+  
+  @@index([categoryId])
+  @@index([userId])
+  @@index([order])
+  @@index([voteCount])
+  @@map("contestants")
+}
+
+// ============================================
+// VOTE MODEL
+// ============================================
+model Vote {
+  id            String   @id @default(uuid())
+  contestId     String
+  categoryId    String
+  contestantId  String
+  userId        String?
+  voteCount     Int      @default(1)
+  isManual      Boolean  @default(false)
+  status        String   @default("PENDING")
+  ipAddress     String?
+  
+  // Anonymous voter fields
+  voterName     String?
+  voterEmail    String?
+  voterPhone    String?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt @default(now())
+  
+  // Relations
+  contest       Contest     @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  category      Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  contestant    Contestant  @relation(fields: [contestantId], references: [id], onDelete: Cascade)
+  user          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payment       Payment?
+  
+  @@index([contestId])
+  @@index([categoryId])
+  @@index([contestantId])
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+  @@index([voterEmail])
+  @@index([voterPhone])
+  @@map("votes")
+}
+
+// ============================================
+// PAYMENT MODEL
+// ============================================
+model Payment {
+  id              String        @id @default(uuid())
+  voteId          String        @unique
+  contestId       String
+  userId          String?
+  amount          Float
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDING)
+  reference       String        @unique
+  phoneNumber     String?
+  metadata        Json?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relations
+  vote            Vote          @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  contest         Contest       @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  @@index([contestId])
+  @@index([userId])
+  @@index([reference])
+  @@index([status])
+  @@index([createdAt])
+  @@map("payments")
+}
+
+// ============================================
+// MIGRATION GUIDE
+// ============================================
+
+/*
+STEP 1: Check Current Schema
+-----------------------------
+Run: npx prisma db pull
+This will show you what's currently in your database
+
+
+STEP 2: Compare with this schema
+---------------------------------
+Key requirements:
+✅ User model - NO company fields
+✅ Host model - EXISTS with userId field
+✅ Contest model - Has BOTH hostId AND userId
+✅ Category model - Has userId
+✅ Contestant model - Has userId
+
+
+STEP 3: Apply Migration
+------------------------
+If you already have the Host table:
+  npx prisma migrate dev --name update_schema
+  npx prisma generate
+
+If you DON'T have Host table (you deleted it earlier):
+  Run this SQL first:
+
+  CREATE TABLE hosts (
+    id VARCHAR(191) PRIMARY KEY,
+    userId VARCHAR(191) NOT NULL,
+    name VARCHAR(191) NOT NULL,
+    email VARCHAR(191) NOT NULL,
+    phone VARCHAR(191) NOT NULL,
+    logo VARCHAR(500),
+    description TEXT,
+    isActive BOOLEAN DEFAULT true,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    
+    FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_hosts_userId (userId),
+    INDEX idx_hosts_isActive (isActive)
+  );
+
+  Then:
+  npx prisma db pull
+  npx prisma generate
+
+
+STEP 4: Update Contests Table (if userId missing)
+--------------------------------------------------
+  ALTER TABLE contests ADD COLUMN userId VARCHAR(191);
+  
+  -- Populate userId from hosts
+  UPDATE contests c 
+  INNER JOIN hosts h ON c.hostId = h.id 
+  SET c.userId = h.userId;
+  
+  -- Make it NOT NULL
+  ALTER TABLE contests MODIFY COLUMN userId VARCHAR(191) NOT NULL;
+  
+  -- Add index
+  CREATE INDEX idx_contests_userId ON contests(userId);
+
+
+STEP 5: Update Categories Table (if userId missing)
+----------------------------------------------------
+  ALTER TABLE categories ADD COLUMN userId VARCHAR(191);
+  
+  -- Populate userId from contests
+  UPDATE categories cat 
+  INNER JOIN contests con ON cat.contestId = con.id 
+  SET cat.userId = con.userId;
+  
+  ALTER TABLE categories MODIFY COLUMN userId VARCHAR(191) NOT NULL;
+  CREATE INDEX idx_categories_userId ON categories(userId);
+
+
+STEP 6: Update Contestants Table (if userId missing)
+-----------------------------------------------------
+  ALTER TABLE contestants ADD COLUMN userId VARCHAR(191);
+  
+  -- Populate userId from categories
+  UPDATE contestants cont 
+  INNER JOIN categories cat ON cont.categoryId = cat.id 
+  SET cont.userId = cat.userId;
+  
+  ALTER TABLE contestants MODIFY COLUMN userId VARCHAR(191) NOT NULL;
+  CREATE INDEX idx_contestants_userId ON contestants(userId);
+
+
+STEP 7: Verify Schema
+----------------------
+  npx prisma db pull
+  npx prisma generate
+  npx prisma studio  // Check tables visually
+
+
+STEP 8: Test the Flow
+----------------------
+See postman-manual-testing artifact for complete test steps
+*/
+
+// ============================================
+// VERIFICATION CHECKLIST
+// ============================================
+
+/*
+Before running your app, verify:
+
+□ User table exists (no company fields)
+□ Host table exists (with userId field)
+□ Contest table has BOTH hostId AND userId
+□ Category table has userId
+□ Contestant table has userId
+□ All foreign keys are set up correctly
+□ All indexes are created
+□ Prisma Client is generated
+
+Run: npx prisma validate
+This will check if schema is valid
+*/

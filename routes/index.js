@@ -1,0 +1,43 @@
+const express = require('express');
+const router = express.Router();
+
+// Import route modules (will create these next)
+const authRoutes = require('./auth.routes');
+const userRoutes = require('./user.routes');
+const hostRoutes = require('./host.routes');
+const contestRoutes = require('./contest.routes');
+const categoryRoutes = require('./category.routes');
+const contestantRoutes = require('./contestant.routes');
+const voteRoutes = require('./vote.routes');
+const paymentRoutes = require('./payment.routes');
+
+// Mount routes
+router.use('/auth', authRoutes);
+router.use('/users', userRoutes);
+router.use('/hosts', hostRoutes);
+router.use('/contests', contestRoutes);
+router.use('/categories', categoryRoutes);
+router.use('/contestants', contestantRoutes);
+router.use('/votes', voteRoutes);
+router.use('/payments', paymentRoutes);
+
+// API info route
+router.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'NFA Voting Platform API',
+    version: '1.0.0',
+    endpoints: {
+      auth: '/api/auth',
+      users: '/api/users',
+      hosts: '/api/hosts',
+      contests: '/api/contests',
+      categories: '/api/categories',
+      contestants: '/api/contestants',
+      votes: '/api/votes',
+      payments: '/api/payments',
+    },
+  });
+});
+
+module.exports = router;
