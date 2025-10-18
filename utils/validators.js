@@ -285,10 +285,10 @@ const validators = {
       .isInt({ min: 1 })
       .withMessage('Vote count must be at least 1'),
     body('voterName')
-      .optional()
+      .optional({ checkFalsy: true })
       .trim(),
     body('voterEmail')
-      .optional()
+      .optional({ checkFalsy: true })
       .isEmail()
       .withMessage('Valid email is required')
       .normalizeEmail(),

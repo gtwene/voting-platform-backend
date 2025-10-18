@@ -823,108 +823,216 @@ class PaymentService {
    * @param {String} phoneNumber - Customer phone (optional)
    * @returns {Object} - Payment initialization data
    */
-  static async initializePaystackPayment(voteId, email, phoneNumber = null) {
-    // Get vote details
-    const vote = await prisma.vote.findUnique({
-      where: { id: voteId },
-      include: {
-        contest: true,
-        contestant: {
-          select: {
-            name: true,
-          },
+  // static async initializePaystackPayment(voteId, email, phoneNumber = null) {
+  //   // Get vote details
+  //   const vote = await prisma.vote.findUnique({
+  //     where: { id: voteId },
+  //     include: {
+  //       contest: true,
+  //       contestant: {
+  //         select: {
+  //           name: true,
+  //         },
+  //       },
+  //     },
+  //   });
+
+  //   if (!vote) {
+  //     throw new Error('Vote not found');
+  //   }
+
+  //   if (vote.status === 'COMPLETED') {
+  //     throw new Error('Vote already paid');
+  //   }
+
+  //   // Calculate amount (in kobo for Paystack - multiply by 100)
+  //   const amount = vote.contest.votePrice * vote.voteCount * 100;
+
+  //   // Generate unique reference
+  //   const reference = `NFA-${Date.now()}-${voteId.substring(0, 8)}`;
+
+  //   // Create payment record
+  //   const payment = await prisma.payment.create({
+  //     data: {
+  //       voteId,
+  //       contestId: vote.contestId,
+  //       userId: vote.userId,
+  //       amount: vote.contest.votePrice * vote.voteCount,
+  //       method: PAYMENT_METHODS.PAYSTACK,
+  //       status: PAYMENT_STATUS.PENDING,
+  //       reference,
+  //       phoneNumber,
+  //       metadata: {
+  //         contestantName: vote.contestant.name,
+  //         voteCount: vote.voteCount,
+  //       },
+  //     },
+  //   });
+
+  //   try {
+  //     // Initialize payment with Paystack
+  //     const response = await axios.post(
+  //       'https://api.paystack.co/transaction/initialize',
+  //       {
+  //         email,
+  //         amount,
+  //         reference,
+  //         callback_url: config.paystack.callbackUrl,
+  //         metadata: {
+  //           voteId,
+  //           paymentId: payment.id,
+  //           contestId: vote.contestId,
+  //           contestantName: vote.contestant.name,
+  //         },
+  //       },
+  //       {
+  //         headers: {
+  //           Authorization: `Bearer ${config.paystack.secretKey}`,
+  //           'Content-Type': 'application/json',
+  //         },
+  //       }
+  //     );
+
+  //     // Send SMS notification about payment initialization
+  //     try {
+  //       if (phoneNumber) {
+  //         const formattedPhone = smsService.formatPhoneNumber(phoneNumber);
+  //         if (formattedPhone) {
+  //           const message = `Payment initiated for ${vote.voteCount} vote(s) for ${vote.contestant.name}.\n\nAmount: GHS ${payment.amount}\nReference: ${reference}\n\nComplete payment to confirm your votes.\n\neBallot Box`;
+  //           await smsService.sendSMS(formattedPhone, message);
+  //           console.log(`Payment initiation SMS sent to ${formattedPhone}`);
+  //         }
+  //       }
+  //     } catch (smsError) {
+  //       console.error('Failed to send payment initiation SMS:', smsError.message);
+  //     }
+
+  //     return {
+  //       paymentId: payment.id,
+  //       reference,
+  //       authorizationUrl: response.data.data.authorization_url,
+  //       accessCode: response.data.data.access_code,
+  //     };
+  //   } catch (error) {
+  //     // Update payment status to failed
+  //     await prisma.payment.update({
+  //       where: { id: payment.id },
+  //       data: { status: PAYMENT_STATUS.FAILED },
+  //     });
+
+  //     throw new Error(
+  //       error.response?.data?.message || 'Failed to initialize payment'
+  //     );
+  //   }
+  // }
+
+  static async initializePaystackPayment(voteId, phoneNumber = null) {
+  // Get vote details
+  const vote = await prisma.vote.findUnique({
+    where: { id: voteId },
+    include: {
+      contest: true,
+      contestant: {
+        select: {
+          name: true,
         },
       },
-    });
+    },
+  });
 
-    if (!vote) {
-      throw new Error('Vote not found');
-    }
-
-    if (vote.status === 'COMPLETED') {
-      throw new Error('Vote already paid');
-    }
-
-    // Calculate amount (in kobo for Paystack - multiply by 100)
-    const amount = vote.contest.votePrice * vote.voteCount * 100;
-
-    // Generate unique reference
-    const reference = `NFA-${Date.now()}-${voteId.substring(0, 8)}`;
-
-    // Create payment record
-    const payment = await prisma.payment.create({
-      data: {
-        voteId,
-        contestId: vote.contestId,
-        userId: vote.userId,
-        amount: vote.contest.votePrice * vote.voteCount,
-        method: PAYMENT_METHODS.PAYSTACK,
-        status: PAYMENT_STATUS.PENDING,
-        reference,
-        phoneNumber,
-        metadata: {
-          contestantName: vote.contestant.name,
-          voteCount: vote.voteCount,
-        },
-      },
-    });
-
-    try {
-      // Initialize payment with Paystack
-      const response = await axios.post(
-        'https://api.paystack.co/transaction/initialize',
-        {
-          email,
-          amount,
-          reference,
-          callback_url: config.paystack.callbackUrl,
-          metadata: {
-            voteId,
-            paymentId: payment.id,
-            contestId: vote.contestId,
-            contestantName: vote.contestant.name,
-          },
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${config.paystack.secretKey}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      );
-
-      // Send SMS notification about payment initialization
-      try {
-        if (phoneNumber) {
-          const formattedPhone = smsService.formatPhoneNumber(phoneNumber);
-          if (formattedPhone) {
-            const message = `Payment initiated for ${vote.voteCount} vote(s) for ${vote.contestant.name}.\n\nAmount: GHS ${payment.amount}\nReference: ${reference}\n\nComplete payment to confirm your votes.\n\neBallot Box`;
-            await smsService.sendSMS(formattedPhone, message);
-            console.log(`Payment initiation SMS sent to ${formattedPhone}`);
-          }
-        }
-      } catch (smsError) {
-        console.error('Failed to send payment initiation SMS:', smsError.message);
-      }
-
-      return {
-        paymentId: payment.id,
-        reference,
-        authorizationUrl: response.data.data.authorization_url,
-        accessCode: response.data.data.access_code,
-      };
-    } catch (error) {
-      // Update payment status to failed
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { status: PAYMENT_STATUS.FAILED },
-      });
-
-      throw new Error(
-        error.response?.data?.message || 'Failed to initialize payment'
-      );
-    }
+  if (!vote) {
+    throw new Error('Vote not found');
   }
+
+  if (vote.status === 'COMPLETED') {
+    throw new Error('Vote already paid');
+  }
+
+  // Generate email from phone number or use default
+  const email = phoneNumber 
+    ? `${phoneNumber.replace(/[^0-9]/g, '')}@eballotbox.voting` 
+    : 'noreply@eballotbox.voting';
+
+  // Calculate amount (in kobo for Paystack - multiply by 100)
+  const amount = vote.contest.votePrice * vote.voteCount * 100;
+
+  // Generate unique reference
+  const reference = `NFA-${Date.now()}-${voteId.substring(0, 8)}`;
+
+  // Create payment record
+  const payment = await prisma.payment.create({
+    data: {
+      voteId,
+      contestId: vote.contestId,
+      userId: vote.userId,
+      amount: vote.contest.votePrice * vote.voteCount,
+      method: PAYMENT_METHODS.PAYSTACK,
+      status: PAYMENT_STATUS.PENDING,
+      reference,
+      phoneNumber,
+      metadata: {
+        contestantName: vote.contestant.name,
+        voteCount: vote.voteCount,
+      },
+    },
+  });
+
+  try {
+    // Initialize payment with Paystack
+    const response = await axios.post(
+      'https://api.paystack.co/transaction/initialize',
+      {
+        email,
+        amount,
+        reference,
+        callback_url: config.paystack.callbackUrl,
+        metadata: {
+          voteId,
+          paymentId: payment.id,
+          contestId: vote.contestId,
+          contestantName: vote.contestant.name,
+        },
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${config.paystack.secretKey}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    // Send SMS notification about payment initialization
+    try {
+      if (phoneNumber) {
+        const formattedPhone = smsService.formatPhoneNumber(phoneNumber);
+        if (formattedPhone) {
+          const message = `Payment initiated for ${vote.voteCount} vote(s) for ${vote.contestant.name}.\n\nAmount: GHS ${payment.amount}\nReference: ${reference}\n\nComplete payment to confirm your votes.\n\neBallot Box`;
+          await smsService.sendSMS(formattedPhone, message);
+          console.log(`Payment initiation SMS sent to ${formattedPhone}`);
+        }
+      }
+    } catch (smsError) {
+      console.error('Failed to send payment initiation SMS:', smsError.message);
+    }
+
+    return {
+      paymentId: payment.id,
+      reference,
+      authorizationUrl: response.data.data.authorization_url,
+      accessCode: response.data.data.access_code,
+    };
+  } catch (error) {
+    // Update payment status to failed
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { status: PAYMENT_STATUS.FAILED },
+    });
+
+    throw new Error(
+      error.response?.data?.message || 'Failed to initialize payment'
+    );
+  }
+}
 
   /**
    * Verify Paystack payment

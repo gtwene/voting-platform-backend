@@ -10,30 +10,54 @@ class PaymentController {
    * Initialize Paystack payment
    * POST /api/payments/paystack/initialize
    */
+
   static async initializePaystack(req, res, next) {
-    try {
-      const { voteId, email, phoneNumber } = req.body;
+  try {
+    const { voteId, phoneNumber } = req.body;
 
-      if (!voteId || !email) {
-        return ApiResponse.error(res, 400, 'voteId and email are required');
-      }
-
-      const result = await PaymentService.initializePaystackPayment(
-        voteId,
-        email,
-        phoneNumber
-      );
-
-      return ApiResponse.success(
-        res,
-        200,
-        'Payment initialized successfully',
-        result
-      );
-    } catch (error) {
-      next(error);
+    if (!voteId) {
+      return ApiResponse.error(res, 400, 'voteId is required');
     }
+
+    const result = await PaymentService.initializePaystackPayment(
+      voteId,
+      phoneNumber
+    );
+
+    return ApiResponse.success(
+      res,
+      200,
+      'Payment initialized successfully',
+      result
+    );
+  } catch (error) {
+    next(error);
   }
+}
+  // static async initializePaystack(req, res, next) {
+  //   try {
+  //     const { voteId, email, phoneNumber } = req.body;
+
+  //     if (!voteId || !email) {
+  //       return ApiResponse.error(res, 400, 'voteId and email are required');
+  //     }
+
+  //     const result = await PaymentService.initializePaystackPayment(
+  //       voteId,
+  //       email,
+  //       phoneNumber
+  //     );
+
+  //     return ApiResponse.success(
+  //       res,
+  //       200,
+  //       'Payment initialized successfully',
+  //       result
+  //     );
+  //   } catch (error) {
+  //     next(error);
+  //   }
+  // }
 
   /**
    * Verify Paystack payment

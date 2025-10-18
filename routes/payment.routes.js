@@ -63,7 +63,7 @@ router.use(isCompanyAdmin);
  */
 router.get(
   '/contest/:contestId/stats',
-  validators.uuidParam,
+  validators.contestIdParam,
   validate,
   PaymentController.getPaymentStats
 );
