@@ -2,15 +2,30 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const config = require('./config/env');
-// const { errorHandler, notFoundHandler } = require('./middlewares/error.middleware');
 const { errorHandler, notFoundHandler } = require('./middlewares/error.middleware');
 
-// Initialize express app
 const app = express();
 
-// CORS configuration
+// CORS configuration - Allow multiple origins
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'https://animated-dusk-808696.netlify.app', // Your Netlify/Vercel frontend
+  config.frontendUrl,
+  config.productionFrontendUrl,
+].filter(Boolean); // Remove undefined values
+
 const corsOptions = {
-  origin: config.frontendUrl,
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true,
   optionsSuccessStatus: 200,
 };
@@ -34,7 +49,6 @@ app.get('/health', (req, res) => {
 
 // API Routes
 const routes = require('./routes');
-
 app.use('/api', routes);
 
 // 404 Handler
