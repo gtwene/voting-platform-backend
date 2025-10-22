@@ -7,8 +7,25 @@ const validate = require('../middlewares/validation.middleware');
 const { validators } = require('../utils/validators');
 
 /**
- * Public Routes
+ * ============================================
+ * PUBLIC ROUTES (NO AUTHENTICATION REQUIRED)
+ * THESE MUST BE DEFINED FIRST!
+ * ============================================
  */
+
+/**
+ * @route   POST /api/payments/paystack/webhook
+ * @desc    Paystack webhook
+ * @access  Public (Paystack)
+ */
+router.post('/paystack/webhook', PaymentController.paystackWebhook);
+
+/**
+ * @route   GET /api/payments/paystack/callback
+ * @desc    Paystack callback redirect page
+ * @access  Public
+ */
+router.get('/paystack/callback', PaymentController.paystackCallback);
 
 /**
  * @route   POST /api/payments/paystack/initialize
@@ -23,13 +40,6 @@ router.post('/paystack/initialize', PaymentController.initializePaystack);
  * @access  Public
  */
 router.get('/paystack/verify/:reference', PaymentController.verifyPaystack);
-
-/**
- * @route   POST /api/payments/paystack/webhook
- * @desc    Paystack webhook
- * @access  Public (Paystack)
- */
-router.post('/paystack/webhook', PaymentController.paystackWebhook);
 
 /**
  * @route   POST /api/payments/appsnmobile/initialize
@@ -51,7 +61,10 @@ router.get(
 );
 
 /**
- * Protected Routes - Require Authentication
+ * ============================================
+ * PROTECTED ROUTES (AUTHENTICATION REQUIRED)
+ * Apply middleware ONLY to routes below this point
+ * ============================================
  */
 router.use(protect);
 router.use(isCompanyAdmin);
@@ -75,7 +88,6 @@ router.get(
  */
 router.get(
   '/contest/:contestId',
-  // validators.uuidParam,
   validators.uuidContestParam, 
   validators.paginationQuery,
   validate,

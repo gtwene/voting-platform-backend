@@ -6,6 +6,113 @@ const ApiResponse = require('../utils/response.util');
  * Payment Controller
  */
 class PaymentController {
+
+  /**
+ * Paystack callback page
+ * GET /api/payments/paystack/callback
+ */
+static async paystackCallback(req, res) {
+  try {
+    const { reference, trxref } = req.query;
+    
+    if (!reference) {
+      return res.send(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>Payment Failed</title>
+            <style>
+              body { font-family: Arial, sans-serif; text-align: center; padding: 50px; }
+              .error { color: #d32f2f; }
+            </style>
+          </head>
+          <body>
+            <h1 class="error">Payment Failed</h1>
+            <p>No payment reference found.</p>
+          </body>
+        </html>
+      `);
+    }
+
+    // Verify payment in background
+    PaymentService.verifyPaystackPayment(reference).catch(err => {
+      console.error('Background verification failed:', err);
+    });
+
+    // Show success page and redirect
+    return res.send(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Payment Successful</title>
+          <meta http-equiv="refresh" content="3;url=${process.env.FRONTEND_URL}/payment/verify?reference=${reference}">
+          <style>
+            body { 
+              font-family: Arial, sans-serif; 
+              text-align: center; 
+              padding: 50px;
+              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+              color: white;
+            }
+            .success { 
+              background: white;
+              color: #333;
+              padding: 40px;
+              border-radius: 10px;
+              max-width: 500px;
+              margin: 0 auto;
+              box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            }
+            .checkmark {
+              font-size: 60px;
+              color: #4caf50;
+              margin-bottom: 20px;
+            }
+            .spinner {
+              border: 3px solid #f3f3f3;
+              border-top: 3px solid #667eea;
+              border-radius: 50%;
+              width: 40px;
+              height: 40px;
+              animation: spin 1s linear infinite;
+              margin: 20px auto;
+            }
+            @keyframes spin {
+              0% { transform: rotate(0deg); }
+              100% { transform: rotate(360deg); }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="success">
+            <div class="checkmark">✓</div>
+            <h1>Payment Successful!</h1>
+            <p>Your vote has been recorded.</p>
+            <p>Reference: <strong>${reference}</strong></p>
+            <div class="spinner"></div>
+            <p>Redirecting you back to the app...</p>
+            <p><small>If not redirected, <a href="${process.env.FRONTEND_URL}/payment/verify?reference=${reference}">click here</a></small></p>
+          </div>
+        </body>
+      </html>
+    `);
+  } catch (error) {
+    console.error('Callback error:', error);
+    return res.status(500).send(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Error</title>
+        </head>
+        <body style="font-family: Arial; text-align: center; padding: 50px;">
+          <h1 style="color: #d32f2f;">Something went wrong</h1>
+          <p>Please contact support with reference: ${req.query.reference}</p>
+        </body>
+      </html>
+    `);
+  }
+}
+
   /**
    * Initialize Paystack payment
    * POST /api/payments/paystack/initialize
