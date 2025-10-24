@@ -3,6 +3,7 @@ const axios = require('axios');
 const config = require('../config/env');
 const { PAYMENT_STATUS, PAYMENT_METHODS, USER_ROLES } = require('../config/constants');
 const smsService = require('./sms.service');
+const ArkeselService = require('./arkesel.service');
 
 /**
  * Payment Service
@@ -626,7 +627,345 @@ class PaymentService {
       console.error('Error handling failed payment:', error.message);
       throw error;
     }
+
+
+    
+  }
+
+  
+  // ============================================
+// ADD THESE METHODS TO YOUR payment.service.js
+// Add at the end, before module.exports
+// ============================================
+
+
+
+  /**
+   * ============================================
+   * ARKESEL USSD PAYMENT METHODS
+   * ============================================
+   */
+
+  /**
+   * Initialize USSD payment via Arkesel
+   * @param {String} voteId - Vote ID
+   * @param {String} phoneNumber - Customer phone
+   * @returns {Object} - USSD payment initialization data
+   */
+  static async initializeArkeselPayment(voteId, phoneNumber) {
+    // Get vote details
+    const vote = await prisma.vote.findUnique({
+      where: { id: voteId },
+      include: {
+        contest: true,
+        contestant: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!vote) {
+      throw new Error('Vote not found');
+    }
+
+    if (vote.status === 'COMPLETED') {
+      throw new Error('Vote already paid');
+    }
+
+    // Calculate amount
+    const amount = vote.contest.votePrice * vote.voteCount;
+
+    // Generate unique reference
+    const reference = `USSD-${Date.now()}-${voteId.substring(0, 8)}`;
+
+    // Detect network
+    const network = ArkeselService.detectNetwork(phoneNumber);
+
+    // Create payment record
+    const payment = await prisma.payment.create({
+      data: {
+        voteId,
+        contestId: vote.contestId,
+        userId: vote.userId,
+        amount: amount,
+        method: PAYMENT_METHODS.USSD,
+        status: PAYMENT_STATUS.PENDING,
+        reference,
+        phoneNumber,
+        metadata: {
+          contestantName: vote.contestant.name,
+          voteCount: vote.voteCount,
+          network: network,
+          ussdShortcode: ArkeselService.getShortcode(),
+        },
+      },
+    });
+
+    try {
+      // Format phone number
+      const formattedPhone = ArkeselService.formatPhoneNumber(phoneNumber);
+
+      // Generate USSD menu
+      const ussdMenu = `Welcome to eBallot Box\n\n` +
+        `Voting for: ${vote.contestant.name}\n` +
+        `Votes: ${vote.voteCount}\n` +
+        `Amount: GHS ${amount}\n\n` +
+        `Dial ${ArkeselService.getShortcode()} to complete payment\n\n` +
+        `Reference: ${reference}`;
+
+      // Send SMS with USSD instructions
+      await ArkeselService.sendSMS(formattedPhone, ussdMenu);
+
+      return {
+        paymentId: payment.id,
+        reference,
+        ussdShortcode: ArkeselService.getShortcode(),
+        amount,
+        phoneNumber: formattedPhone,
+        network,
+        instructions: `Dial ${ArkeselService.getShortcode()} on your phone to complete payment`,
+      };
+    } catch (error) {
+      // Update payment status to failed
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: { status: PAYMENT_STATUS.FAILED },
+      });
+
+      throw new Error(
+        error.message || 'Failed to initialize USSD payment'
+      );
+    }
+  }
+
+  /**
+   * Handle USSD callback from Arkesel
+   * @param {Object} callbackData - Callback data from Arkesel
+   * @returns {Object} - USSD menu response
+   */
+  static async handleArkeselUSSDCallback(callbackData) {
+    const ussdData = ArkeselService.processUSSDCallback(callbackData);
+
+    const { sessionId, phoneNumber, userInput, type } = ussdData;
+
+    // Initialize session if not exists
+    if (type === 'initiate') {
+      return {
+        menu: 'Welcome to eBallot Box USSD Voting\n\n' +
+          '1. Vote for Contestant\n' +
+          '2. Check Vote Status\n' +
+          '3. Help',
+        action: 'continue',
+      };
+    }
+
+    // Process user input based on menu level
+    const inputParts = userInput.split('*');
+    const currentInput = inputParts[inputParts.length - 1];
+
+    // Main menu
+    if (inputParts.length === 1) {
+      if (currentInput === '1') {
+        // Get active contests
+        const contests = await prisma.contest.findMany({
+          where: {
+            status: 'ACTIVE',
+            isPaused: false,
+          },
+          select: {
+            id: true,
+            title: true,
+          },
+          take: 5,
+        });
+
+        if (contests.length === 0) {
+          return {
+            menu: 'No active contests available at the moment.',
+            action: 'end',
+          };
+        }
+
+        let menu = 'Select Contest:\n';
+        contests.forEach((contest, index) => {
+          menu += `${index + 1}. ${contest.title}\n`;
+        });
+
+        return {
+          menu,
+          action: 'continue',
+          data: { contests },
+        };
+      } else if (currentInput === '2') {
+        return {
+          menu: 'Enter your payment reference to check status:',
+          action: 'continue',
+        };
+      } else if (currentInput === '3') {
+        return {
+          menu: 'eBallot Box USSD Voting\n\n' +
+            'Vote for your favorite contestants via USSD.\n\n' +
+            'For support: Call 0XX XXX XXXX',
+          action: 'end',
+        };
+      } else {
+        return {
+          menu: 'Invalid option. Please try again.',
+          action: 'end',
+        };
+      }
+    }
+
+    // Default end response
+    return {
+      menu: 'Thank you for using eBallot Box!',
+      action: 'end',
+    };
+  }
+  
+
+  /**
+   * Verify USSD payment
+   * @param {String} reference - Payment reference
+   * @returns {Object} - Payment verification result
+   */
+  static async verifyArkeselPayment(reference) {
+    const payment = await prisma.payment.findUnique({
+      where: { reference },
+      include: {
+        vote: {
+          include: {
+            contestant: true,
+            contest: true,
+          },
+        },
+      },
+    });
+
+    if (!payment) {
+      throw new Error('Payment not found');
+    }
+
+    // Check if already completed
+    if (payment.status === 'COMPLETED') {
+      return {
+        success: true,
+        message: 'Payment already verified',
+        payment,
+      };
+    }
+
+    // For USSD, manual verification or webhook from Arkesel would update status
+    // Return current status
+    return {
+      success: payment.status === 'COMPLETED',
+      message: payment.status === 'PENDING' 
+        ? 'Payment is pending. Please complete USSD payment.' 
+        : 'Payment verification result',
+      payment,
+    };
+  }
+
+  /**
+   * Complete USSD payment (called by webhook or manual confirmation)
+   * @param {String} reference - Payment reference
+   * @param {Object} transactionData - Transaction details
+   * @returns {Object} - Completion result
+   */
+  static async completeArkeselPayment(reference, transactionData = {}) {
+    const payment = await prisma.payment.findUnique({
+      where: { reference },
+      include: {
+        vote: {
+          include: {
+            contestant: true,
+            contest: true,
+          },
+        },
+      },
+    });
+
+    if (!payment) {
+      throw new Error('Payment not found');
+    }
+
+    if (payment.status === 'COMPLETED') {
+      return {
+        success: true,
+        message: 'Payment already completed',
+        payment,
+      };
+    }
+
+    // Update payment and vote in transaction
+    const result = await prisma.$transaction(async (tx) => {
+      const updatedPayment = await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: 'COMPLETED',
+          metadata: {
+            ...payment.metadata,
+            transactionData,
+            completedAt: new Date().toISOString(),
+          },
+        },
+      });
+
+      const updatedVote = await tx.vote.update({
+        where: { id: payment.voteId },
+        data: { status: 'COMPLETED' },
+      });
+
+      const updatedContestant = await tx.contestant.update({
+        where: { id: payment.vote.contestantId },
+        data: {
+          voteCount: {
+            increment: payment.vote.voteCount,
+          },
+        },
+      });
+
+      return {
+        payment: updatedPayment,
+        vote: updatedVote,
+        contestant: updatedContestant,
+      };
+    });
+
+    // Send success SMS
+    try {
+      const phoneNumber = payment.phoneNumber || payment.vote.voterPhone;
+      if (phoneNumber) {
+        const message = `Payment Successful!\n\n` +
+          `Your ${payment.vote.voteCount} vote(s) for ${payment.vote.contestant.name} have been recorded.\n\n` +
+          `Amount: GHS ${payment.amount}\n` +
+          `Reference: ${reference}\n\n` +
+          `Thank you for voting!\n\neBallot Box`;
+        
+        await ArkeselService.sendSMS(phoneNumber, message);
+      }
+    } catch (smsError) {
+      console.error('Failed to send USSD payment success SMS:', smsError.message);
+    }
+
+    return {
+      success: true,
+      message: 'Payment completed successfully',
+      payment: result.payment,
+    };
+  }
+
+  /**
+   * Get USSD shortcode
+   * @returns {String} - USSD shortcode
+   */
+  static getUSSDShortcode() {
+    return ArkeselService.getShortcode();
   }
 }
+
+
 
 module.exports = PaymentService;
