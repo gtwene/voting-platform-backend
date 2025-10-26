@@ -1,6 +1,7 @@
 const ApiResponse = require('../utils/response.util');
 const { ROLES } = require('../config/constants');
 const prisma = require('../config/database');
+const PermissionService = require('../services/permission.service'); // ✅ ADD THIS
 
 const authorize = (...allowedRoles) => {
   return (req, res, next) => {
@@ -31,14 +32,18 @@ const isCompanyAdmin = (req, res, next) => {
   if (!req.user) {
     return ApiResponse.unauthorized(res, 'User not authenticated');
   }
-  if (req.user.role !== ROLES.COMPANY_ADMIN && req.user.role !== ROLES.SUPER_ADMIN) {
+  if (req.user.role !== ROLES.COMPANY_ADMIN && 
+      req.user.role !== ROLES.SUPER_ADMIN &&
+      req.user.role !== ROLES.SUB_ADMIN) { // ✅ ADD SUB_ADMIN
     return ApiResponse.forbidden(res, 'Company Admin access required');
   }
   next();
 };
 
+// ✅ UPDATED: Check host ownership or permission
 const checkHostOwnership = async (req, res, next) => {
   try {
+    // Super Admin always has access
     if (req.user.role === ROLES.SUPER_ADMIN) {
       return next();
     }
@@ -58,22 +63,37 @@ const checkHostOwnership = async (req, res, next) => {
       return ApiResponse.error(res, 404, 'Host not found');
     }
 
-    if (host.userId !== req.user.id) {
-      return ApiResponse.forbidden(
-        res,
-        'Access denied. You can only manage your own hosts.'
-      );
+    // Check if user owns the host
+    if (host.userId === req.user.id) {
+      return next();
     }
 
-    next();
+    // ✅ NEW: Check if user has delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      req.user.id,
+      'HOST',
+      hostId,
+      'view' // Basic check - controllers will validate specific actions
+    );
+
+    if (hasPermission) {
+      return next();
+    }
+
+    return ApiResponse.forbidden(
+      res,
+      'Access denied. You can only manage your own hosts.'
+    );
   } catch (error) {
     console.error('Error checking host ownership:', error);
     return ApiResponse.error(res, 500, 'Server error while checking permissions');
   }
 };
 
+// ✅ UPDATED: Check contest ownership or permission
 const checkContestOwnership = async (req, res, next) => {
   try {
+    // Super Admin always has access
     if (req.user.role === ROLES.SUPER_ADMIN) {
       return next();
     }
@@ -95,22 +115,37 @@ const checkContestOwnership = async (req, res, next) => {
       return ApiResponse.error(res, 404, 'Contest not found');
     }
 
-    if (contest.host.userId !== req.user.id) {
-      return ApiResponse.forbidden(
-        res,
-        'Access denied. You can only manage contests from your own hosts.'
-      );
+    // Check if user owns the contest (via host)
+    if (contest.host.userId === req.user.id) {
+      return next();
     }
 
-    next();
+    // ✅ NEW: Check if user has delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      req.user.id,
+      'CONTEST',
+      contestId,
+      'view'
+    );
+
+    if (hasPermission) {
+      return next();
+    }
+
+    return ApiResponse.forbidden(
+      res,
+      'Access denied. You can only manage contests from your own hosts.'
+    );
   } catch (error) {
     console.error('Error checking contest ownership:', error);
     return ApiResponse.error(res, 500, 'Server error while checking permissions');
   }
 };
 
+// ✅ UPDATED: Check category ownership or permission
 const checkCategoryOwnership = async (req, res, next) => {
   try {
+    // Super Admin always has access
     if (req.user.role === ROLES.SUPER_ADMIN) {
       return next();
     }
@@ -136,22 +171,45 @@ const checkCategoryOwnership = async (req, res, next) => {
       return ApiResponse.error(res, 404, 'Category not found');
     }
 
-    if (category.contest.host.userId !== req.user.id) {
-      return ApiResponse.forbidden(
-        res,
-        'Access denied. You can only manage categories from your own contests.'
-      );
+    // Check if user owns the category (via contest -> host)
+    if (category.contest.host.userId === req.user.id) {
+      return next();
     }
 
-    next();
+    // ✅ NEW: Check if user has delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      req.user.id,
+      'CATEGORY',
+      categoryId,
+      'view'
+    );
+
+    // Also check contest-level permission
+    const hasContestPermission = await PermissionService.hasPermission(
+      req.user.id,
+      'CONTEST',
+      category.contest.id,
+      'view'
+    );
+
+    if (hasPermission || hasContestPermission) {
+      return next();
+    }
+
+    return ApiResponse.forbidden(
+      res,
+      'Access denied. You can only manage categories from your own contests.'
+    );
   } catch (error) {
     console.error('Error checking category ownership:', error);
     return ApiResponse.error(res, 500, 'Server error while checking permissions');
   }
 };
 
+// ✅ UPDATED: Check contestant ownership or permission
 const checkContestantOwnership = async (req, res, next) => {
   try {
+    // Super Admin always has access
     if (req.user.role === ROLES.SUPER_ADMIN) {
       return next();
     }
@@ -181,14 +239,43 @@ const checkContestantOwnership = async (req, res, next) => {
       return ApiResponse.error(res, 404, 'Contestant not found');
     }
 
-    if (contestant.category.contest.host.userId !== req.user.id) {
-      return ApiResponse.forbidden(
-        res,
-        'Access denied. You can only manage contestants from your own contests.'
-      );
+    // Check if user owns the contestant (via category -> contest -> host)
+    if (contestant.category.contest.host.userId === req.user.id) {
+      return next();
     }
 
-    next();
+    // ✅ NEW: Check if user has delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      req.user.id,
+      'CONTESTANT',
+      contestantId,
+      'view'
+    );
+
+    // Also check category-level permission
+    const hasCategoryPermission = await PermissionService.hasPermission(
+      req.user.id,
+      'CATEGORY',
+      contestant.category.id,
+      'view'
+    );
+
+    // Also check contest-level permission
+    const hasContestPermission = await PermissionService.hasPermission(
+      req.user.id,
+      'CONTEST',
+      contestant.category.contest.id,
+      'view'
+    );
+
+    if (hasPermission || hasCategoryPermission || hasContestPermission) {
+      return next();
+    }
+
+    return ApiResponse.forbidden(
+      res,
+      'Access denied. You can only manage contestants from your own contests.'
+    );
   } catch (error) {
     console.error('Error checking contestant ownership:', error);
     return ApiResponse.error(res, 500, 'Server error while checking permissions');

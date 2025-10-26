@@ -11,7 +11,11 @@ class CategoryController {
    */
   static async createCategory(req, res, next) {
     try {
-      const category = await CategoryService.createCategory(req.user.id, req.body);
+      const category = await CategoryService.createCategory(
+        req.user.id,
+        req.body,
+        req.user.role // ✅ ADD THIS
+      );
 
       return ApiResponse.success(res, 201, 'Category created successfully', category);
     } catch (error) {
@@ -27,7 +31,8 @@ class CategoryController {
     try {
       const categories = await CategoryService.getContestCategories(
         req.params.contestId,
-        req.user.id
+        req.user.id,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(
@@ -49,7 +54,8 @@ class CategoryController {
     try {
       const category = await CategoryService.getCategoryById(
         req.params.id,
-        req.user.id
+        req.user.id,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(res, 200, 'Category retrieved successfully', category);
@@ -67,7 +73,8 @@ class CategoryController {
       const updatedCategory = await CategoryService.updateCategory(
         req.params.id,
         req.user.id,
-        req.body
+        req.body,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(
@@ -87,7 +94,11 @@ class CategoryController {
    */
   static async deleteCategory(req, res, next) {
     try {
-      const result = await CategoryService.deleteCategory(req.params.id, req.user.id);
+      const result = await CategoryService.deleteCategory(
+        req.params.id,
+        req.user.id,
+        req.user.role // ✅ ADD THIS
+      );
 
       return ApiResponse.success(res, 200, result.message);
     } catch (error) {
@@ -107,7 +118,11 @@ class CategoryController {
         return ApiResponse.error(res, 400, 'orderedIds array is required');
       }
 
-      const result = await CategoryService.reorderCategories(req.user.id, orderedIds);
+      const result = await CategoryService.reorderCategories(
+        req.user.id,
+        orderedIds,
+        req.user.role // ✅ ADD THIS
+      );
 
       return ApiResponse.success(res, 200, result.message);
     } catch (error) {

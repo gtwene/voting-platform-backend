@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 
-// Import route modules (will create these next)
+// Import route modules
 const authRoutes = require('./auth.routes');
 const userRoutes = require('./user.routes');
 const hostRoutes = require('./host.routes');
@@ -10,6 +10,7 @@ const categoryRoutes = require('./category.routes');
 const contestantRoutes = require('./contestant.routes');
 const voteRoutes = require('./vote.routes');
 const paymentRoutes = require('./payment.routes');
+const permissionRoutes = require('./permission.routes'); // ✅ ADD THIS
 
 // Mount routes
 router.use('/auth', authRoutes);
@@ -20,6 +21,7 @@ router.use('/categories', categoryRoutes);
 router.use('/contestants', contestantRoutes);
 router.use('/votes', voteRoutes);
 router.use('/payments', paymentRoutes);
+router.use('/permissions', permissionRoutes); // ✅ ADD THIS
 
 // API info route
 router.get('/', (req, res) => {
@@ -36,6 +38,7 @@ router.get('/', (req, res) => {
       contestants: '/api/contestants',
       votes: '/api/votes',
       payments: '/api/payments',
+      permissions: '/api/permissions', // ✅ ADD THIS
     },
   });
 });

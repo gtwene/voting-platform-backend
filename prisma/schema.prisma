@@ -1,7 +1,5 @@
 // ============================================
-// FINAL PRISMA SCHEMA - HYBRID APPROACH
-// User Registration creates FIRST host
-// Users can create MORE hosts from dashboard
+// FINAL PRISMA SCHEMA - WITH PERMISSION SYSTEM
 // ============================================
 
 generator client {
@@ -26,6 +24,7 @@ enum ApprovalStatus {
 enum UserRole {
   SUPER_ADMIN
   COMPANY_ADMIN
+  SUB_ADMIN        // ✅ NEW: Sub-Admin role
   ADMINISTRATOR
   VOTER
 }
@@ -78,7 +77,11 @@ model User {
   // Relations - User can have MULTIPLE hosts
   votes         Vote[]
   payments      Payment[]
-  hosts         Host[]     // ✅ ONE-TO-MANY: User can own multiple hosts
+  hosts         Host[]
+  
+  // ✅ NEW: Permission relations
+  permissions        Permission[] @relation("UserPermissions")
+  grantedPermissions Permission[] @relation("GrantedPermissions")
   
   @@index([email])
   @@index([phone])
@@ -88,11 +91,49 @@ model User {
 }
 
 // ============================================
+// ✅ NEW: PERMISSION MODEL
+// ============================================
+model Permission {
+  id            String   @id @default(uuid())
+  
+  // Who has the permission
+  userId        String
+  
+  // What resource they can access
+  resourceType  String   // "HOST", "CONTEST", "CATEGORY", "CONTESTANT", "ALL"
+  resourceId    String?  // Specific ID (null = all resources of that type)
+  
+  // What actions they can perform
+  canView       Boolean  @default(true)
+  canCreate     Boolean  @default(false)
+  canEdit       Boolean  @default(false)
+  canDelete     Boolean  @default(false)
+  canManageAll  Boolean  @default(false)  // Full control
+  
+  // Who granted this permission
+  grantedBy     String   // Super Admin or Company Admin ID
+  grantedAt     DateTime @default(now())
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  user          User     @relation("UserPermissions", fields: [userId], references: [id], onDelete: Cascade)
+  grantor       User     @relation("GrantedPermissions", fields: [grantedBy], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([resourceType])
+  @@index([resourceId])
+  @@index([grantedBy])
+  @@map("permissions")
+}
+
+// ============================================
 // HOST MODEL (Multiple per user)
 // ============================================
 model Host {
   id          String    @id @default(uuid())
-  userId      String    // ✅ Owner of this host/organization
+  userId      String    // Owner of this host/organization
   name        String
   email       String
   phone       String

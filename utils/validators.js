@@ -94,6 +94,65 @@ const validators = {
       .trim(),
   ],
 
+  grantPermission: [
+    body('userId')
+      .isUUID()
+      .withMessage('Valid user ID is required'),
+    body('resourceType')
+      .isIn(['HOST', 'CONTEST', 'CATEGORY', 'CONTESTANT', 'ALL'])
+      .withMessage('Invalid resource type. Must be HOST, CONTEST, CATEGORY, CONTESTANT, or ALL'),
+    body('resourceId')
+      .optional()
+      .isUUID()
+      .withMessage('Resource ID must be a valid UUID'),
+    body('canView')
+      .optional()
+      .isBoolean()
+      .withMessage('canView must be boolean'),
+    body('canCreate')
+      .optional()
+      .isBoolean()
+      .withMessage('canCreate must be boolean'),
+    body('canEdit')
+      .optional()
+      .isBoolean()
+      .withMessage('canEdit must be boolean'),
+    body('canDelete')
+      .optional()
+      .isBoolean()
+      .withMessage('canDelete must be boolean'),
+    body('canManageAll')
+      .optional()
+      .isBoolean()
+      .withMessage('canManageAll must be boolean'),
+  ],
+
+  updatePermission: [
+    param('id')
+      .isUUID()
+      .withMessage('Invalid permission ID'),
+    body('canView')
+      .optional()
+      .isBoolean()
+      .withMessage('canView must be boolean'),
+    body('canCreate')
+      .optional()
+      .isBoolean()
+      .withMessage('canCreate must be boolean'),
+    body('canEdit')
+      .optional()
+      .isBoolean()
+      .withMessage('canEdit must be boolean'),
+    body('canDelete')
+      .optional()
+      .isBoolean()
+      .withMessage('canDelete must be boolean'),
+    body('canManageAll')
+      .optional()
+      .isBoolean()
+      .withMessage('canManageAll must be boolean'),
+  ],
+
   // Update Host
   updateHost: [
     param('id')

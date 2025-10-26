@@ -1,6 +1,7 @@
 const prisma = require('../config/database');
-const { DEFAULT_PAGE_SIZE, CONTEST_STATUS } = require('../config/constants');
+const { DEFAULT_PAGE_SIZE, CONTEST_STATUS, ROLES, RESOURCE_TYPES } = require('../config/constants');
 const { deleteFile } = require('../middlewares/upload.middleware');
+const PermissionService = require('./permission.service'); // ✅ ADD THIS
 
 /**
  * Contest Service
@@ -8,15 +9,11 @@ const { deleteFile } = require('../middlewares/upload.middleware');
 class ContestService {
   /**
    * Create new contest
-   * @param {String} userId - Owner user ID
-   * @param {Object} contestData - Contest data
-   * @param {String} bannerFile - Banner file path (optional)
-   * @returns {Object} - Created contest
    */
   static async createContest(userId, contestData, bannerFile = null) {
     const { hostId, title, description, startDate, endDate, votePrice } = contestData;
 
-    // Verify host belongs to user
+    // Verify host belongs to user or user has permission
     const host = await prisma.host.findFirst({
       where: {
         id: hostId,
@@ -25,7 +22,17 @@ class ContestService {
     });
 
     if (!host) {
-      throw new Error('Host not found or you do not have access');
+      // Check if user has permission to create contests for this host
+      const hasPermission = await PermissionService.hasPermission(
+        userId,
+        RESOURCE_TYPES.HOST,
+        hostId,
+        'create'
+      );
+
+      if (!hasPermission) {
+        throw new Error('Host not found or you do not have access');
+      }
     }
 
     // Create contest
@@ -63,55 +70,51 @@ class ContestService {
   }
 
   /**
- * Get all active contests for public viewing
- * @returns {Array} - Active contests
- */
-static async getPublicContests() {
-  const now = new Date();
-  
-  const contests = await prisma.contest.findMany({
-    where: {
-      status: CONTEST_STATUS.ACTIVE,
-      OR: [
-        { endDate: null }, // No end date set
-        { endDate: { gte: now } }, // End date in future
-      ],
-    },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      banner: true,
-      votePrice: true,
-      startDate: true,
-      endDate: true,
-      status: true,
-      showResults: true,
-      host: {
-        select: {
-          id: true,
-          name: true,
-          logo: true,
+   * Get all active contests for public viewing
+   */
+  static async getPublicContests() {
+    const now = new Date();
+    
+    const contests = await prisma.contest.findMany({
+      where: {
+        status: CONTEST_STATUS.ACTIVE,
+        OR: [
+          { endDate: null },
+          { endDate: { gte: now } },
+        ],
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        banner: true,
+        votePrice: true,
+        startDate: true,
+        endDate: true,
+        status: true,
+        showResults: true,
+        host: {
+          select: {
+            id: true,
+            name: true,
+            logo: true,
+          },
+        },
+        _count: {
+          select: {
+            categories: true,
+            votes: true,
+          },
         },
       },
-      _count: {
-        select: {
-          categories: true,
-          votes: true,
-        },
-      },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+      orderBy: { createdAt: 'desc' },
+    });
 
-  return contests;
-}
+    return contests;
+  }
 
   /**
    * Get contests for current user
-   * @param {String} userId - User ID
-   * @param {Object} filters - Filter options
-   * @returns {Object} - Contests list with pagination
    */
   static async getUserContests(userId, filters = {}) {
     const {
@@ -182,13 +185,53 @@ static async getPublicContests() {
   }
 
   /**
-   * Get contest by ID (with ownership check)
-   * @param {String} contestId - Contest ID
-   * @param {String} userId - User ID (for ownership check)
-   * @returns {Object} - Contest details
+   * ✅ MODIFY: Get contest by ID (with ownership and permission check)
    */
-  static async getContestById(contestId, userId) {
-    const contest = await prisma.contest.findFirst({
+  static async getContestById(contestId, userId, userRole = null) {
+    // Super Admin - no restrictions
+    if (userRole === ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findUnique({
+        where: { id: contestId },
+        include: {
+          host: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true,
+              logo: true,
+            },
+          },
+          categories: {
+            include: {
+              _count: {
+                select: {
+                  contestants: true,
+                  votes: true,
+                },
+              },
+            },
+            orderBy: { order: 'asc' },
+          },
+          _count: {
+            select: {
+              categories: true,
+              votes: true,
+              payments: true,
+            },
+          },
+        },
+      });
+
+      if (!contest) {
+        throw new Error('Contest not found');
+      }
+
+      return contest;
+    }
+
+    // Check ownership
+    const ownedContest = await prisma.contest.findFirst({
       where: {
         id: contestId,
         userId,
@@ -224,8 +267,57 @@ static async getPublicContests() {
       },
     });
 
-    if (!contest) {
+    if (ownedContest) {
+      return ownedContest;
+    }
+
+    // ✅ NEW: Check delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      userId,
+      RESOURCE_TYPES.CONTEST,
+      contestId,
+      'view'
+    );
+
+    if (!hasPermission) {
       throw new Error('Contest not found or you do not have access');
+    }
+
+    const contest = await prisma.contest.findUnique({
+      where: { id: contestId },
+      include: {
+        host: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            logo: true,
+          },
+        },
+        categories: {
+          include: {
+            _count: {
+              select: {
+                contestants: true,
+                votes: true,
+              },
+            },
+          },
+          orderBy: { order: 'asc' },
+        },
+        _count: {
+          select: {
+            categories: true,
+            votes: true,
+            payments: true,
+          },
+        },
+      },
+    });
+
+    if (!contest) {
+      throw new Error('Contest not found');
     }
 
     return contest;
@@ -233,8 +325,6 @@ static async getPublicContests() {
 
   /**
    * Get public contest details (for voting)
-   * @param {String} contestId - Contest ID
-   * @returns {Object} - Public contest details
    */
   static async getPublicContest(contestId) {
     const contest = await prisma.contest.findUnique({
@@ -276,17 +366,14 @@ static async getPublicContests() {
       throw new Error('Contest not found');
     }
 
-    // Check if contest is active
     if (contest.status !== CONTEST_STATUS.ACTIVE) {
       throw new Error('Contest is not currently active');
     }
 
-    // Check if contest has ended
     if (contest.endDate && new Date(contest.endDate) < new Date()) {
       throw new Error('Contest has ended');
     }
 
-    // Hide vote counts if showResults is false
     if (!contest.showResults) {
       contest.categories.forEach((category) => {
         category.contestants.forEach((contestant) => {
@@ -299,15 +386,54 @@ static async getPublicContests() {
   }
 
   /**
-   * Update contest
-   * @param {String} contestId - Contest ID
-   * @param {String} userId - User ID (for ownership check)
-   * @param {Object} updateData - Data to update
-   * @param {String} bannerFile - New banner file path (optional)
-   * @returns {Object} - Updated contest
+   * ✅ MODIFY: Update contest
    */
-  static async updateContest(contestId, userId, updateData, bannerFile = null) {
-    // Check if contest exists and user owns it
+  static async updateContest(contestId, userId, updateData, bannerFile = null, userRole = null) {
+    // Super Admin - no restrictions
+    if (userRole === ROLES.SUPER_ADMIN) {
+      const existingContest = await prisma.contest.findUnique({
+        where: { id: contestId },
+      });
+
+      if (!existingContest) {
+        throw new Error('Contest not found');
+      }
+
+      if (bannerFile && existingContest.banner) {
+        deleteFile(existingContest.banner);
+      }
+
+      const data = { ...updateData };
+      if (bannerFile) data.banner = bannerFile;
+      if (data.startDate) data.startDate = new Date(data.startDate);
+      if (data.endDate) data.endDate = new Date(data.endDate);
+      if (data.votePrice !== undefined) data.votePrice = parseFloat(data.votePrice);
+
+      const updatedContest = await prisma.contest.update({
+        where: { id: contestId },
+        data,
+        include: {
+          host: {
+            select: {
+              id: true,
+              name: true,
+              logo: true,
+            },
+          },
+          _count: {
+            select: {
+              categories: true,
+              votes: true,
+              payments: true,
+            },
+          },
+        },
+      });
+
+      return updatedContest;
+    }
+
+    // Check ownership
     const existingContest = await prisma.contest.findFirst({
       where: {
         id: contestId,
@@ -315,35 +441,67 @@ static async getPublicContests() {
       },
     });
 
-    if (!existingContest) {
+    if (existingContest) {
+      if (bannerFile && existingContest.banner) {
+        deleteFile(existingContest.banner);
+      }
+
+      const data = { ...updateData };
+      if (bannerFile) data.banner = bannerFile;
+      if (data.startDate) data.startDate = new Date(data.startDate);
+      if (data.endDate) data.endDate = new Date(data.endDate);
+      if (data.votePrice !== undefined) data.votePrice = parseFloat(data.votePrice);
+
+      const updatedContest = await prisma.contest.update({
+        where: { id: contestId },
+        data,
+        include: {
+          host: {
+            select: {
+              id: true,
+              name: true,
+              logo: true,
+            },
+          },
+          _count: {
+            select: {
+              categories: true,
+              votes: true,
+              payments: true,
+            },
+          },
+        },
+      });
+
+      return updatedContest;
+    }
+
+    // ✅ NEW: Check delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      userId,
+      RESOURCE_TYPES.CONTEST,
+      contestId,
+      'edit'
+    );
+
+    if (!hasPermission) {
       throw new Error('Contest not found or you do not have access');
     }
 
-    // If new banner is uploaded, delete old banner
-    if (bannerFile && existingContest.banner) {
-      deleteFile(existingContest.banner);
+    const contest = await prisma.contest.findUnique({
+      where: { id: contestId },
+    });
+
+    if (bannerFile && contest.banner) {
+      deleteFile(contest.banner);
     }
 
-    // Prepare update data
     const data = { ...updateData };
+    if (bannerFile) data.banner = bannerFile;
+    if (data.startDate) data.startDate = new Date(data.startDate);
+    if (data.endDate) data.endDate = new Date(data.endDate);
+    if (data.votePrice !== undefined) data.votePrice = parseFloat(data.votePrice);
 
-    if (bannerFile) {
-      data.banner = bannerFile;
-    }
-
-    if (data.startDate) {
-      data.startDate = new Date(data.startDate);
-    }
-
-    if (data.endDate) {
-      data.endDate = new Date(data.endDate);
-    }
-
-    if (data.votePrice !== undefined) {
-      data.votePrice = parseFloat(data.votePrice);
-    }
-
-    // Update contest
     const updatedContest = await prisma.contest.update({
       where: { id: contestId },
       data,
@@ -369,12 +527,43 @@ static async getPublicContests() {
   }
 
   /**
-   * Delete contest
-   * @param {String} contestId - Contest ID
-   * @param {String} userId - User ID (for ownership check)
+   * ✅ MODIFY: Delete contest
    */
-  static async deleteContest(contestId, userId) {
-    // Check if contest exists and user owns it
+  static async deleteContest(contestId, userId, userRole = null) {
+    // Super Admin - no restrictions
+    if (userRole === ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findUnique({
+        where: { id: contestId },
+        include: {
+          _count: {
+            select: {
+              votes: true,
+              payments: true,
+            },
+          },
+        },
+      });
+
+      if (!contest) {
+        throw new Error('Contest not found');
+      }
+
+      if (contest._count.votes > 0 || contest._count.payments > 0) {
+        throw new Error('Cannot delete contest with existing votes or payments');
+      }
+
+      if (contest.banner) {
+        deleteFile(contest.banner);
+      }
+
+      await prisma.contest.delete({
+        where: { id: contestId },
+      });
+
+      return { message: 'Contest deleted successfully' };
+    }
+
+    // Check ownership
     const contest = await prisma.contest.findFirst({
       where: {
         id: contestId,
@@ -390,21 +579,54 @@ static async getPublicContests() {
       },
     });
 
-    if (!contest) {
+    if (contest) {
+      if (contest._count.votes > 0 || contest._count.payments > 0) {
+        throw new Error('Cannot delete contest with existing votes or payments');
+      }
+
+      if (contest.banner) {
+        deleteFile(contest.banner);
+      }
+
+      await prisma.contest.delete({
+        where: { id: contestId },
+      });
+
+      return { message: 'Contest deleted successfully' };
+    }
+
+    // ✅ NEW: Check delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      userId,
+      RESOURCE_TYPES.CONTEST,
+      contestId,
+      'delete'
+    );
+
+    if (!hasPermission) {
       throw new Error('Contest not found or you do not have access');
     }
 
-    // Check if contest has votes or payments
-    if (contest._count.votes > 0 || contest._count.payments > 0) {
+    const existingContest = await prisma.contest.findUnique({
+      where: { id: contestId },
+      include: {
+        _count: {
+          select: {
+            votes: true,
+            payments: true,
+          },
+        },
+      },
+    });
+
+    if (existingContest._count.votes > 0 || existingContest._count.payments > 0) {
       throw new Error('Cannot delete contest with existing votes or payments');
     }
 
-    // Delete banner file if exists
-    if (contest.banner) {
-      deleteFile(contest.banner);
+    if (existingContest.banner) {
+      deleteFile(existingContest.banner);
     }
 
-    // Delete contest (categories and contestants will cascade)
     await prisma.contest.delete({
       where: { id: contestId },
     });
@@ -413,12 +635,30 @@ static async getPublicContests() {
   }
 
   /**
-   * Pause/Resume contest
-   * @param {String} contestId - Contest ID
-   * @param {String} userId - User ID (for ownership check)
-   * @returns {Object} - Updated contest
+   * ✅ MODIFY: Pause/Resume contest
    */
-  static async togglePauseContest(contestId, userId) {
+  static async togglePauseContest(contestId, userId, userRole = null) {
+    // Super Admin - no restrictions
+    if (userRole === ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findUnique({
+        where: { id: contestId },
+      });
+
+      if (!contest) {
+        throw new Error('Contest not found');
+      }
+
+      const updatedContest = await prisma.contest.update({
+        where: { id: contestId },
+        data: {
+          isPaused: !contest.isPaused,
+        },
+      });
+
+      return updatedContest;
+    }
+
+    // Check ownership
     const contest = await prisma.contest.findFirst({
       where: {
         id: contestId,
@@ -426,14 +666,37 @@ static async getPublicContests() {
       },
     });
 
-    if (!contest) {
+    if (contest) {
+      const updatedContest = await prisma.contest.update({
+        where: { id: contestId },
+        data: {
+          isPaused: !contest.isPaused,
+        },
+      });
+
+      return updatedContest;
+    }
+
+    // ✅ NEW: Check delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      userId,
+      RESOURCE_TYPES.CONTEST,
+      contestId,
+      'edit'
+    );
+
+    if (!hasPermission) {
       throw new Error('Contest not found or you do not have access');
     }
+
+    const existingContest = await prisma.contest.findUnique({
+      where: { id: contestId },
+    });
 
     const updatedContest = await prisma.contest.update({
       where: { id: contestId },
       data: {
-        isPaused: !contest.isPaused,
+        isPaused: !existingContest.isPaused,
       },
     });
 
@@ -441,12 +704,30 @@ static async getPublicContests() {
   }
 
   /**
-   * Toggle show/hide results
-   * @param {String} contestId - Contest ID
-   * @param {String} userId - User ID (for ownership check)
-   * @returns {Object} - Updated contest
+   * ✅ MODIFY: Toggle show/hide results
    */
-  static async toggleShowResults(contestId, userId) {
+  static async toggleShowResults(contestId, userId, userRole = null) {
+    // Super Admin - no restrictions
+    if (userRole === ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findUnique({
+        where: { id: contestId },
+      });
+
+      if (!contest) {
+        throw new Error('Contest not found');
+      }
+
+      const updatedContest = await prisma.contest.update({
+        where: { id: contestId },
+        data: {
+          showResults: !contest.showResults,
+        },
+      });
+
+      return updatedContest;
+    }
+
+    // Check ownership
     const contest = await prisma.contest.findFirst({
       where: {
         id: contestId,
@@ -454,14 +735,37 @@ static async getPublicContests() {
       },
     });
 
-    if (!contest) {
+    if (contest) {
+      const updatedContest = await prisma.contest.update({
+        where: { id: contestId },
+        data: {
+          showResults: !contest.showResults,
+        },
+      });
+
+      return updatedContest;
+    }
+
+    // ✅ NEW: Check delegated permission
+    const hasPermission = await PermissionService.hasPermission(
+      userId,
+      RESOURCE_TYPES.CONTEST,
+      contestId,
+      'edit'
+    );
+
+    if (!hasPermission) {
       throw new Error('Contest not found or you do not have access');
     }
+
+    const existingContest = await prisma.contest.findUnique({
+      where: { id: contestId },
+    });
 
     const updatedContest = await prisma.contest.update({
       where: { id: contestId },
       data: {
-        showResults: !contest.showResults,
+        showResults: !existingContest.showResults,
       },
     });
 
@@ -469,21 +773,40 @@ static async getPublicContests() {
   }
 
   /**
-   * Get contest statistics
-   * @param {String} contestId - Contest ID
-   * @param {String} userId - User ID (for ownership check)
-   * @returns {Object} - Contest statistics
+   * ✅ MODIFY: Get contest statistics
    */
-  static async getContestStats(contestId, userId) {
-    const contest = await prisma.contest.findFirst({
-      where: {
-        id: contestId,
-        userId,
-      },
-    });
+  static async getContestStats(contestId, userId, userRole = null) {
+    // Super Admin - no restrictions
+    if (userRole === ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findUnique({
+        where: { id: contestId },
+      });
 
-    if (!contest) {
-      throw new Error('Contest not found or you do not have access');
+      if (!contest) {
+        throw new Error('Contest not found');
+      }
+    } else {
+      // Check ownership
+      const contest = await prisma.contest.findFirst({
+        where: {
+          id: contestId,
+          userId,
+        },
+      });
+
+      if (!contest) {
+        // Check delegated permission
+        const hasPermission = await PermissionService.hasPermission(
+          userId,
+          RESOURCE_TYPES.CONTEST,
+          contestId,
+          'view'
+        );
+
+        if (!hasPermission) {
+          throw new Error('Contest not found or you do not have access');
+        }
+      }
     }
 
     // Get statistics
@@ -531,8 +854,6 @@ static async getPublicContests() {
 
   /**
    * Get all contests (Super Admin)
-   * @param {Object} filters - Filter options
-   * @returns {Object} - All contests with pagination
    */
   static async getAllContests(filters = {}) {
     const {
@@ -545,7 +866,6 @@ static async getPublicContests() {
     const skip = (page - 1) * pageSize;
     const take = parseInt(pageSize);
 
-    // Build where clause
     const where = {};
 
     if (status) {
@@ -559,7 +879,6 @@ static async getPublicContests() {
       ];
     }
 
-    // Get contests and total count
     const [contests, total] = await Promise.all([
       prisma.contest.findMany({
         where,

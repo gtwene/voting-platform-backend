@@ -4,7 +4,7 @@ const HostController = require('../controllers/host.controller');
 const { 
   isCompanyAdmin, 
   isSuperAdmin, 
-  checkHostOwnership // ADD THIS
+  checkHostOwnership
 } = require('../middlewares/role.middleware');
 const { uploadSingle } = require('../middlewares/upload.middleware');
 const validate = require('../middlewares/validation.middleware');
@@ -38,11 +38,10 @@ router.get(
   HostController.getUserHosts
 );
 
-// ADD checkHostOwnership middleware
 router.get(
   '/:id',
   isCompanyAdmin,
-  checkHostOwnership, // ADD THIS
+  checkHostOwnership,
   validators.uuidParam,
   validate,
   HostController.getHostById
@@ -51,7 +50,7 @@ router.get(
 router.put(
   '/:id',
   isCompanyAdmin,
-  checkHostOwnership, // ADD THIS
+  checkHostOwnership,
   uploadSingle('logo'),
   validators.updateHost,
   validate,
@@ -61,7 +60,7 @@ router.put(
 router.delete(
   '/:id',
   isCompanyAdmin,
-  checkHostOwnership, // ADD THIS
+  checkHostOwnership,
   validators.uuidParam,
   validate,
   HostController.deleteHost
@@ -70,10 +69,19 @@ router.delete(
 router.patch(
   '/:id/toggle-status',
   isCompanyAdmin,
-  checkHostOwnership, // ADD THIS
+  checkHostOwnership,
   validators.uuidParam,
   validate,
   HostController.toggleStatus
+);
+
+// ✅ NEW: Transfer ownership (Super Admin only)
+router.post(
+  '/:id/transfer',
+  isSuperAdmin,
+  validators.uuidParam,
+  validate,
+  HostController.transferOwnership
 );
 
 module.exports = router;

@@ -1,6 +1,7 @@
 const USER_ROLES = {
   SUPER_ADMIN: 'SUPER_ADMIN',
   COMPANY_ADMIN: 'COMPANY_ADMIN',
+  SUB_ADMIN: 'SUB_ADMIN',
   USER: 'USER'
 };
 
@@ -12,7 +13,17 @@ module.exports = {
   ROLES: {
     SUPER_ADMIN: 'SUPER_ADMIN',
     COMPANY_ADMIN: 'COMPANY_ADMIN',
+    SUB_ADMIN: 'SUB_ADMIN',
     VOTER: 'VOTER',
+  },
+
+  //Resource types for permissions
+   RESOURCE_TYPES: {
+    HOST: 'HOST',
+    CONTEST: 'CONTEST',
+    CATEGORY: 'CATEGORY',
+    CONTESTANT: 'CONTESTANT',
+    ALL: 'ALL',
   },
 
   // Approval Status

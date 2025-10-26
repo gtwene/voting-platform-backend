@@ -15,7 +15,8 @@ class ContestantController {
       const contestant = await ContestantService.createContestant(
         req.user.id,
         req.body,
-        photoFile
+        photoFile,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(
@@ -37,7 +38,8 @@ class ContestantController {
     try {
       const contestants = await ContestantService.getCategoryContestants(
         req.params.categoryId,
-        req.user.id
+        req.user.id,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(
@@ -59,7 +61,8 @@ class ContestantController {
     try {
       const contestant = await ContestantService.getContestantById(
         req.params.id,
-        req.user.id
+        req.user.id,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(
@@ -84,7 +87,8 @@ class ContestantController {
         req.params.id,
         req.user.id,
         req.body,
-        photoFile
+        photoFile,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(
@@ -106,7 +110,8 @@ class ContestantController {
     try {
       const result = await ContestantService.deleteContestant(
         req.params.id,
-        req.user.id
+        req.user.id,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(res, 200, result.message);
@@ -129,7 +134,8 @@ class ContestantController {
 
       const result = await ContestantService.reorderContestants(
         req.user.id,
-        orderedIds
+        orderedIds,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(res, 200, result.message);
@@ -146,7 +152,8 @@ class ContestantController {
     try {
       const stats = await ContestantService.getContestantStats(
         req.params.id,
-        req.user.id
+        req.user.id,
+        req.user.role // ✅ ADD THIS
       );
 
       return ApiResponse.success(

@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const PaymentService = require('../services/payment.service');
+const ArkeselService = require('../services/arkesel.service');
 const ApiResponse = require('../utils/response.util');
 
 /**
@@ -8,136 +9,136 @@ const ApiResponse = require('../utils/response.util');
 class PaymentController {
 
   /**
- * Paystack callback page
- * GET /api/payments/paystack/callback
- */
-static async paystackCallback(req, res) {
-  try {
-    const { reference, trxref } = req.query;
-    
-    if (!reference) {
+   * Paystack callback page
+   * GET /api/payments/paystack/callback
+   */
+  static async paystackCallback(req, res) {
+    try {
+      const { reference, trxref } = req.query;
+      
+      if (!reference) {
+        return res.send(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>Payment Failed</title>
+              <style>
+                body { font-family: Arial, sans-serif; text-align: center; padding: 50px; }
+                .error { color: #d32f2f; }
+              </style>
+            </head>
+            <body>
+              <h1 class="error">Payment Failed</h1>
+              <p>No payment reference found.</p>
+            </body>
+          </html>
+        `);
+      }
+
+      PaymentService.verifyPaystackPayment(reference).catch(err => {
+        console.error('Background verification failed:', err);
+      });
+
       return res.send(`
         <!DOCTYPE html>
         <html>
           <head>
-            <title>Payment Failed</title>
+            <title>Payment Successful</title>
+            <meta http-equiv="refresh" content="3;url=${process.env.FRONTEND_URL}/payment/verify?reference=${reference}">
             <style>
-              body { font-family: Arial, sans-serif; text-align: center; padding: 50px; }
-              .error { color: #d32f2f; }
+              body { 
+                font-family: Arial, sans-serif; 
+                text-align: center; 
+                padding: 50px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+              }
+              .success { 
+                background: white;
+                color: #333;
+                padding: 40px;
+                border-radius: 10px;
+                max-width: 500px;
+                margin: 0 auto;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+              }
+              .checkmark {
+                font-size: 60px;
+                color: #4caf50;
+                margin-bottom: 20px;
+              }
+              .spinner {
+                border: 3px solid #f3f3f3;
+                border-top: 3px solid #667eea;
+                border-radius: 50%;
+                width: 40px;
+                height: 40px;
+                animation: spin 1s linear infinite;
+                margin: 20px auto;
+              }
+              @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+              }
             </style>
           </head>
           <body>
-            <h1 class="error">Payment Failed</h1>
-            <p>No payment reference found.</p>
+            <div class="success">
+              <div class="checkmark">✓</div>
+              <h1>Payment Successful!</h1>
+              <p>Your vote has been recorded.</p>
+              <p>Reference: <strong>${reference}</strong></p>
+              <div class="spinner"></div>
+              <p>Redirecting you back to the app...</p>
+              <p><small>If not redirected, <a href="${process.env.FRONTEND_URL}/payment/verify?reference=${reference}">click here</a></small></p>
+            </div>
+          </body>
+        </html>
+      `);
+    } catch (error) {
+      console.error('Callback error:', error);
+      return res.status(500).send(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>Error</title>
+          </head>
+          <body style="font-family: Arial; text-align: center; padding: 50px;">
+            <h1 style="color: #d32f2f;">Something went wrong</h1>
+            <p>Please contact support with reference: ${req.query.reference}</p>
           </body>
         </html>
       `);
     }
-
-    PaymentService.verifyPaystackPayment(reference).catch(err => {
-      console.error('Background verification failed:', err);
-    });
-
-    return res.send(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Payment Successful</title>
-          <meta http-equiv="refresh" content="3;url=${process.env.FRONTEND_URL}/payment/verify?reference=${reference}">
-          <style>
-            body { 
-              font-family: Arial, sans-serif; 
-              text-align: center; 
-              padding: 50px;
-              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-              color: white;
-            }
-            .success { 
-              background: white;
-              color: #333;
-              padding: 40px;
-              border-radius: 10px;
-              max-width: 500px;
-              margin: 0 auto;
-              box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-            }
-            .checkmark {
-              font-size: 60px;
-              color: #4caf50;
-              margin-bottom: 20px;
-            }
-            .spinner {
-              border: 3px solid #f3f3f3;
-              border-top: 3px solid #667eea;
-              border-radius: 50%;
-              width: 40px;
-              height: 40px;
-              animation: spin 1s linear infinite;
-              margin: 20px auto;
-            }
-            @keyframes spin {
-              0% { transform: rotate(0deg); }
-              100% { transform: rotate(360deg); }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="success">
-            <div class="checkmark">✓</div>
-            <h1>Payment Successful!</h1>
-            <p>Your vote has been recorded.</p>
-            <p>Reference: <strong>${reference}</strong></p>
-            <div class="spinner"></div>
-            <p>Redirecting you back to the app...</p>
-            <p><small>If not redirected, <a href="${process.env.FRONTEND_URL}/payment/verify?reference=${reference}">click here</a></small></p>
-          </div>
-        </body>
-      </html>
-    `);
-  } catch (error) {
-    console.error('Callback error:', error);
-    return res.status(500).send(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Error</title>
-        </head>
-        <body style="font-family: Arial; text-align: center; padding: 50px;">
-          <h1 style="color: #d32f2f;">Something went wrong</h1>
-          <p>Please contact support with reference: ${req.query.reference}</p>
-        </body>
-      </html>
-    `);
   }
-}
 
   /**
    * Initialize Paystack payment
    * POST /api/payments/paystack/initialize
    */
   static async initializePaystack(req, res, next) {
-  try {
-    const { voteId, phoneNumber } = req.body;
+    try {
+      const { voteId, phoneNumber } = req.body;
 
-    if (!voteId) {
-      return ApiResponse.error(res, 400, 'voteId is required');
+      if (!voteId) {
+        return ApiResponse.error(res, 400, 'voteId is required');
+      }
+
+      const result = await PaymentService.initializePaystackPayment(
+        voteId,
+        phoneNumber
+      );
+
+      return ApiResponse.success(
+        res,
+        200,
+        'Payment initialized successfully',
+        result
+      );
+    } catch (error) {
+      next(error);
     }
-
-    const result = await PaymentService.initializePaystackPayment(
-      voteId,
-      phoneNumber
-    );
-
-    return ApiResponse.success(
-      res,
-      200,
-      'Payment initialized successfully',
-      result
-    );
-  } catch (error) {
-    next(error);
   }
-}
 
   /**
    * Verify Paystack payment
@@ -159,21 +160,21 @@ static async paystackCallback(req, res) {
    * Paystack webhook
    * POST /api/payments/paystack/webhook
    */
-   static async paystackWebhook(req, res) {
+  static async paystackWebhook(req, res) {
     try {
       const secret = process.env.PAYSTACK_SECRET_KEY;
       const signature = req.headers['x-paystack-signature'];
 
       const computed = crypto
         .createHmac('sha512', secret)
-        .update(req.body)
+        .update(JSON.stringify(req.body))
         .digest('hex');
 
       if (computed !== signature) {
         return res.status(401).send('Invalid signature');
       }
 
-      const event = JSON.parse(req.body.toString());
+      const event = req.body;
 
       if (event?.event === 'charge.success') {
         const reference = event?.data?.reference;
@@ -194,6 +195,51 @@ static async paystackCallback(req, res) {
    * ARKESEL USSD PAYMENT METHODS
    * ============================================
    */
+
+  /**
+   * Arkesel USSD callback/webhook - Main entry point for USSD sessions
+   * POST /api/payments/arkesel/ussd-callback
+   * 
+   * This endpoint receives callbacks from Arkesel for USSD interactions
+   */
+  static async arkeselUSSDCallback(req, res) {
+    try {
+      console.log('📱 Arkesel USSD Request:', JSON.stringify(req.body, null, 2));
+
+      const requestData = req.body;
+
+      // Validate required fields
+      if (!requestData.sessionID || !requestData.msisdn) {
+        console.error('❌ Missing required fields:', requestData);
+        return res.status(200).json({
+          userID: requestData.userID || '',
+          sessionID: requestData.sessionID || '',
+          message: 'Invalid request. Please try again.',
+          continueSession: false,
+          msisdn: requestData.msisdn || ''
+        });
+      }
+
+      // Process the USSD request through ArkeselService
+      const response = ArkeselService.processUSSDRequest(requestData);
+
+      console.log('✅ USSD Response:', JSON.stringify(response, null, 2));
+
+      // Return response to Arkesel
+      return res.status(200).json(response);
+    } catch (error) {
+      console.error('❌ Arkesel USSD callback error:', error);
+      
+      // Always return a valid response to Arkesel
+      return res.status(200).json({
+        userID: req.body.userID || '',
+        sessionID: req.body.sessionID || '',
+        message: 'An error occurred. Please try again later.',
+        continueSession: false,
+        msisdn: req.body.msisdn || ''
+      });
+    }
+  }
 
   /**
    * Initialize Arkesel USSD payment
@@ -240,33 +286,6 @@ static async paystackCallback(req, res) {
   }
 
   /**
-   * Arkesel USSD callback/webhook
-   * POST /api/payments/arkesel/ussd-callback
-   */
-  static async arkeselUSSDCallback(req, res) {
-    try {
-      const callbackData = req.body;
-
-      console.log('Arkesel USSD Callback:', callbackData);
-
-      const response = await PaymentService.handleArkeselUSSDCallback(callbackData);
-
-      return res.json({
-        session_id: callbackData.session_id,
-        message: response.menu,
-        action: response.action,
-      });
-    } catch (error) {
-      console.error('Arkesel USSD callback error:', error);
-      return res.json({
-        session_id: req.body.session_id,
-        message: 'An error occurred. Please try again.',
-        action: 'end',
-      });
-    }
-  }
-
-  /**
    * Complete Arkesel USSD payment
    * POST /api/payments/arkesel/complete
    */
@@ -300,7 +319,7 @@ static async paystackCallback(req, res) {
    */
   static async getArkeselShortcode(req, res) {
     try {
-      const shortcode = PaymentService.getUSSDShortcode();
+      const shortcode = ArkeselService.getShortcode();
 
       return ApiResponse.success(res, 200, 'USSD shortcode retrieved', {
         shortcode,
@@ -333,7 +352,7 @@ static async paystackCallback(req, res) {
             <body>
               <h1 class="info">USSD Payment</h1>
               <p>Please complete payment on your mobile phone.</p>
-              <p>Dial <strong>${PaymentService.getUSSDShortcode()}</strong></p>
+              <p>Dial <strong>${ArkeselService.getShortcode()}</strong></p>
             </body>
           </html>
         `);
@@ -391,7 +410,7 @@ static async paystackCallback(req, res) {
             <div class="instructions">
               <h1>📱 Complete Payment via USSD</h1>
               <p>Dial this code on your mobile phone:</p>
-              <div class="shortcode">${PaymentService.getUSSDShortcode()}</div>
+              <div class="shortcode">${ArkeselService.getShortcode()}</div>
               <p>Reference: <strong>${reference}</strong></p>
               <div class="spinner"></div>
               <p>Checking payment status...</p>

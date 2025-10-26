@@ -111,6 +111,30 @@ class HostController {
       next(error);
     }
   }
+
+  /**
+   * ✅ NEW: Transfer host ownership (Super Admin only)
+   * POST /api/hosts/:id/transfer
+   */
+  static async transferOwnership(req, res, next) {
+    try {
+      const { newOwnerId } = req.body;
+
+      if (!newOwnerId) {
+        return ApiResponse.error(res, 400, 'newOwnerId is required');
+      }
+
+      const result = await HostService.transferHostOwnership(
+        req.params.id,
+        newOwnerId,
+        req.user.id
+      );
+
+      return ApiResponse.success(res, 200, result.message);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = HostController;
