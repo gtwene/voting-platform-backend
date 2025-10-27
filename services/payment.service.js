@@ -926,6 +926,20 @@ class PaymentService {
 //   };
 // }
 
+static async handleArkeselUSSDCallback(req, res, next) {
+  try {
+    console.log('📱 Arkesel USSD Request:', req.body);
+    
+    const response = await ArkeselService.processUSSDRequest(req.body); // ✅ AWAIT
+    
+    console.log('✅ USSD Response:', response);
+    return res.json(response);
+  } catch (error) {
+    console.error('❌ USSD callback error:', error);
+    next(error);
+  }
+}
+
   
 
   /**
