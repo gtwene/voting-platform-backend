@@ -745,85 +745,187 @@ class PaymentService {
    * @param {Object} callbackData - Callback data from Arkesel
    * @returns {Object} - USSD menu response
    */
-  static async handleArkeselUSSDCallback(callbackData) {
-    const ussdData = ArkeselService.processUSSDCallback(callbackData);
+  // static async handleArkeselUSSDCallback(callbackData) {
+  //   const ussdData = ArkeselService.processUSSDCallback(callbackData);
 
-    const { sessionId, phoneNumber, userInput, type } = ussdData;
+  //   const { sessionId, phoneNumber, userInput, type } = ussdData;
 
-    // Initialize session if not exists
-    if (type === 'initiate') {
-      return {
-        menu: 'Welcome to eBallot Box USSD Voting\n\n' +
-          '1. Vote for Contestant\n' +
-          '2. Check Vote Status\n' +
-          '3. Help',
-        action: 'continue',
-      };
-    }
+  //   // Initialize session if not exists
+  //   if (type === 'initiate') {
+  //     return {
+  //       menu: 'Welcome to eBallot Box USSD Voting\n\n' +
+  //         '1. Vote for Contestant\n' +
+  //         '2. Check Vote Status\n' +
+  //         '3. Help',
+  //       action: 'continue',
+  //     };
+  //   }
 
-    // Process user input based on menu level
-    const inputParts = userInput.split('*');
-    const currentInput = inputParts[inputParts.length - 1];
+  //   // Process user input based on menu level
+  //   const inputParts = userInput.split('*');
+  //   const currentInput = inputParts[inputParts.length - 1];
 
-    // Main menu
-    if (inputParts.length === 1) {
-      if (currentInput === '1') {
-        // Get active contests
-        const contests = await prisma.contest.findMany({
-          where: {
-            status: 'ACTIVE',
-            isPaused: false,
-          },
-          select: {
-            id: true,
-            title: true,
-          },
-          take: 5,
-        });
+  //   // Main menu
+  //   if (inputParts.length === 1) {
+  //     if (currentInput === '1') {
+  //       // Get active contests
+  //       const contests = await prisma.contest.findMany({
+  //         where: {
+  //           status: 'ACTIVE',
+  //           isPaused: false,
+  //         },
+  //         select: {
+  //           id: true,
+  //           title: true,
+  //         },
+  //         take: 5,
+  //       });
 
-        if (contests.length === 0) {
-          return {
-            menu: 'No active contests available at the moment.',
-            action: 'end',
-          };
-        }
+  //       if (contests.length === 0) {
+  //         return {
+  //           menu: 'No active contests available at the moment.',
+  //           action: 'end',
+  //         };
+  //       }
 
-        let menu = 'Select Contest:\n';
-        contests.forEach((contest, index) => {
-          menu += `${index + 1}. ${contest.title}\n`;
-        });
+  //       let menu = 'Select Contest:\n';
+  //       contests.forEach((contest, index) => {
+  //         menu += `${index + 1}. ${contest.title}\n`;
+  //       });
 
-        return {
-          menu,
-          action: 'continue',
-          data: { contests },
-        };
-      } else if (currentInput === '2') {
-        return {
-          menu: 'Enter your payment reference to check status:',
-          action: 'continue',
-        };
-      } else if (currentInput === '3') {
-        return {
-          menu: 'eBallot Box USSD Voting\n\n' +
-            'Vote for your favorite contestants via USSD.\n\n' +
-            'For support: Call 0XX XXX XXXX',
-          action: 'end',
-        };
-      } else {
-        return {
-          menu: 'Invalid option. Please try again.',
-          action: 'end',
-        };
-      }
-    }
+  //       return {
+  //         menu,
+  //         action: 'continue',
+  //         data: { contests },
+  //       };
+  //     } else if (currentInput === '2') {
+  //       return {
+  //         menu: 'Enter your payment reference to check status:',
+  //         action: 'continue',
+  //       };
+  //     } else if (currentInput === '3') {
+  //       return {
+  //         menu: 'eBallot Box USSD Voting\n\n' +
+  //           'Vote for your favorite contestants via USSD.\n\n' +
+  //           'For support: Call 0XX XXX XXXX',
+  //         action: 'end',
+  //       };
+  //     } else {
+  //       return {
+  //         menu: 'Invalid option. Please try again.',
+  //         action: 'end',
+  //       };
+  //     }
+  //   }
 
-    // Default end response
+  //   // Default end response
+  //   return {
+  //     menu: 'Thank you for using eBallot Box!',
+  //     action: 'end',
+  //   };
+  // }
+
+  /**
+ * Handle USSD callback from Arkesel
+ * @param {Object} callbackData - Callback data from Arkesel
+ * @returns {Object} - USSD menu response
+ */
+static async handleArkeselUSSDCallback(callbackData) {
+  // Validate that we have the required data
+  if (!callbackData || !callbackData.userData) {
     return {
-      menu: 'Thank you for using eBallot Box!',
+      menu: 'Invalid request. Please try again.',
       action: 'end',
     };
   }
+
+  const ussdData = ArkeselService.processUSSDCallback(callbackData);
+
+  const { sessionId, phoneNumber, userInput, type } = ussdData;
+
+  // Initialize session if not exists
+  if (type === 'initiate') {
+    return {
+      menu: 'Welcome to eBallot Box USSD Voting\n\n' +
+        '1. Vote for Contestant\n' +
+        '2. Check Vote Status\n' +
+        '3. Help',
+      action: 'continue',
+    };
+  }
+
+  // Validate userInput before splitting
+  if (!userInput || typeof userInput !== 'string') {
+    return {
+      menu: 'Invalid input. Please try again.',
+      action: 'end',
+    };
+  }
+
+  // Process user input based on menu level
+  const inputParts = userInput.split('*');
+  const currentInput = inputParts[inputParts.length - 1];
+
+  // Main menu
+  if (inputParts.length === 1) {
+    if (currentInput === '1') {
+      // Get active contests
+      const contests = await prisma.contest.findMany({
+        where: {
+          status: 'ACTIVE',
+          isPaused: false,
+        },
+        select: {
+          id: true,
+          title: true,
+        },
+        take: 5,
+      });
+
+      if (contests.length === 0) {
+        return {
+          menu: 'No active contests available at the moment.',
+          action: 'end',
+        };
+      }
+
+      let menu = 'Select Contest:\n';
+      contests.forEach((contest, index) => {
+        menu += `${index + 1}. ${contest.title}\n`;
+      });
+
+      return {
+        menu,
+        action: 'continue',
+        data: { contests },
+      };
+    } else if (currentInput === '2') {
+      return {
+        menu: 'Enter your payment reference to check status:',
+        action: 'continue',
+      };
+    } else if (currentInput === '3') {
+      return {
+        menu: 'eBallot Box USSD Voting\n\n' +
+          'Vote for your favorite contestants via USSD.\n\n' +
+          'For support: Call 0XX XXX XXXX',
+        action: 'end',
+      };
+    } else {
+      return {
+        menu: 'Invalid option. Please try again.',
+        action: 'end',
+      };
+    }
+  }
+
+  // Default end response
+  return {
+    menu: 'Thank you for using eBallot Box!',
+    action: 'end',
+  };
+}
+
   
 
   /**
