@@ -1,9 +1,10 @@
 const axios = require('axios');
 const cache = require('memory-cache');
+const prisma = require('../config/database');
 
 /**
  * Arkesel USSD Service
- * Handles USSD voting and payment integration
+ * Handles USSD voting and payment integration with contestant code support
  * API Documentation: https://developers.arkesel.com
  */
 class ArkeselService {
@@ -21,57 +22,74 @@ class ArkeselService {
    * @returns {Object} - USSD response
    */
   processUSSDRequest(requestData) {
-    const {
-      sessionID,
-      userID,
-      newSession,
-      msisdn,
-      userData,
-      network,
-    } = requestData;
-
-    // Initialize new session
-    if (newSession) {
-      return this.handleNewSession(sessionID, msisdn, userID, network);
-    }
-
-    // Get existing session data
-    const userResponseTracker = cache.get(sessionID);
-
-    if (!userResponseTracker) {
-      return {
-        userID,
+    try {
+      const {
         sessionID,
-        message: 'Session expired. Please dial the code again.',
-        continueSession: false,
-        msisdn
-      };
-    }
+        userID,
+        newSession,
+        msisdn,
+        userData,
+        network,
+      } = requestData;
 
-    const lastResponse = userResponseTracker[userResponseTracker.length - 1];
+      // Validate required fields
+      if (!sessionID || !msisdn || !userID) {
+        return this.errorResponse(userID, sessionID, msisdn);
+      }
 
-    // Route to appropriate handler based on current level
-    switch (lastResponse.level) {
-      case 1:
-        return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
-      
-      case 2:
-        return this.handleContestSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-      
-      case 3:
-        return this.handleContestantSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-      
-      case 4:
-        return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-      
-      default:
+      // Initialize new session
+      if (newSession) {
+        return this.handleNewSession(sessionID, msisdn, userID, network);
+      }
+
+      // Get existing session data
+      const userResponseTracker = cache.get(sessionID);
+
+      if (!userResponseTracker) {
         return {
           userID,
           sessionID,
-          message: 'An error occurred. Please try again.',
+          message: 'Session expired. Please dial the code again.',
           continueSession: false,
           msisdn
         };
+      }
+
+      const lastResponse = userResponseTracker[userResponseTracker.length - 1];
+
+      // Route to appropriate handler based on current level
+      switch (lastResponse.level) {
+        case 1:
+          return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
+        
+        case 2:
+          return this.handleContestSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        case 3:
+          return this.handleContestantSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        case 4:
+          return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        case 10: // Code entry level
+          return this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker);
+        
+        case 11: // Code confirmation level
+          return this.handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        case 12: // Code amount entry level
+          return this.handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        default:
+          return this.errorResponse(userID, sessionID, msisdn);
+      }
+    } catch (error) {
+      console.error('USSD processing error:', error);
+      return this.errorResponse(
+        requestData.userID,
+        requestData.sessionID,
+        requestData.msisdn
+      );
     }
   }
 
@@ -79,10 +97,11 @@ class ArkeselService {
    * Handle new USSD session
    */
   handleNewSession(sessionID, msisdn, userID, network) {
-    const message = "Welcome to eBallot Voting System\n" +
-      "1. Vote for Contest\n" +
-      "2. Check Vote Status\n" +
-      "3. Help";
+    const message = "Welcome to eBallot Voting\n\n" +
+      "1. Enter Contestant Code\n" +
+      "2. Browse Contests\n" +
+      "3. Check Vote Status\n" +
+      "4. Help";
     
     const continueSession = true;
 
@@ -118,7 +137,16 @@ class ArkeselService {
 
     switch (userData) {
       case '1':
-        // TODO: Fetch active contests from database
+        // Enter Contestant Code
+        message = "Enter contestant code:\n\n" +
+          "Example: BA001\n\n" +
+          "0. Back to Menu";
+        continueSession = true;
+        level = 10;
+        break;
+
+      case '2':
+        // Browse Contests
         message = "Select a contest to vote:\n" +
           "1. Best Artist 2025\n" +
           "2. Miss Ghana 2025\n" +
@@ -128,13 +156,13 @@ class ArkeselService {
         level = 2;
         break;
 
-      case '2':
+      case '3':
         message = "Enter your vote reference number to check status:";
         continueSession = true;
-        level = 5; // New level for status check
+        level = 5;
         break;
 
-      case '3':
+      case '4':
         message = "eBallot - Secure Mobile Voting\n" +
           "Vote for your favorite contestants via USSD.\n" +
           "Charges apply per vote.\n\n" +
@@ -151,9 +179,10 @@ class ArkeselService {
 
       default:
         message = "Invalid option. Please try again.\n\n" +
-          "1. Vote for Contest\n" +
-          "2. Check Vote Status\n" +
-          "3. Help";
+          "1. Enter Contestant Code\n" +
+          "2. Browse Contests\n" +
+          "3. Check Vote Status\n" +
+          "4. Help";
         continueSession = true;
         level = 1;
         break;
@@ -178,6 +207,325 @@ class ArkeselService {
       sessionID,
       message,
       continueSession,
+      msisdn
+    };
+  }
+
+  /**
+   * Handle contestant code entry
+   */
+  async handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker) {
+    if (userData === '0') {
+      // Back to main menu
+      return this.handleNewSession(sessionID, msisdn, userID, network);
+    }
+
+    // Clean and validate code format
+    const code = userData.trim().toUpperCase();
+    
+    // Basic validation - codes should be alphanumeric, 3-10 characters
+    if (!/^[A-Z0-9]{3,10}$/i.test(code)) {
+      const message = "Invalid code format.\n" +
+        "Please enter a valid contestant code.\n\n" +
+        "Example: BA001\n\n" +
+        "0. Back to Menu";
+
+      const currentState = {
+        sessionID,
+        userID,
+        level: 10,
+        msisdn,
+        message,
+        userData,
+        network,
+      };
+
+      userResponseTracker.push({ ...currentState });
+      cache.put(sessionID, userResponseTracker, 600000);
+
+      return {
+        userID,
+        sessionID,
+        message,
+        continueSession: true,
+        msisdn
+      };
+    }
+
+    try {
+      // Look up contestant by code with all necessary details
+      const contestant = await prisma.contestant.findUnique({
+        where: { contestantCode: code },
+        include: {
+          category: {
+            include: {
+              contest: {
+                select: {
+                  id: true,
+                  title: true,
+                  votePrice: true,
+                  status: true,
+                  isPaused: true,
+                }
+              }
+            }
+          }
+        }
+      });
+
+      if (!contestant) {
+        const message = `Code not found: ${code}\n\n` +
+          "Please check the code and try again.\n\n" +
+          "1. Try Again\n" +
+          "0. Back to Menu";
+
+        const currentState = {
+          sessionID,
+          userID,
+          level: 10,
+          msisdn,
+          message,
+          userData,
+          network,
+        };
+
+        userResponseTracker.push({ ...currentState });
+        cache.put(sessionID, userResponseTracker, 600000);
+
+        return {
+          userID,
+          sessionID,
+          message,
+          continueSession: true,
+          msisdn
+        };
+      }
+
+      // Check if contest is active
+      const contest = contestant.category.contest;
+      if (contest.status !== 'ACTIVE' || contest.isPaused) {
+        const message = `Sorry, voting is currently closed for:\n` +
+          `${contest.title}\n\n` +
+          "1. Try Another Code\n" +
+          "0. Back to Menu";
+
+        const currentState = {
+          sessionID,
+          userID,
+          level: 10,
+          msisdn,
+          message,
+          userData,
+          network,
+        };
+
+        userResponseTracker.push({ ...currentState });
+        cache.put(sessionID, userResponseTracker, 600000);
+
+        return {
+          userID,
+          sessionID,
+          message,
+          continueSession: true,
+          msisdn
+        };
+      }
+
+      // Show confirmation with full details
+      const message = `Vote for: ${contestant.name}\n\n` +
+        `Contest: ${contest.title}\n` +
+        `Category: ${contestant.category.name}\n` +
+        `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
+        `1. Continue\n` +
+        `0. Cancel`;
+
+      const currentState = {
+        sessionID,
+        userID,
+        level: 11, // Code confirmation level
+        msisdn,
+        message,
+        userData,
+        network,
+        contestantId: contestant.id,
+        contestantName: contestant.name,
+        contestantCode: code,
+        contestId: contest.id,
+        contestTitle: contest.title,
+        categoryId: contestant.category.id,
+        categoryName: contestant.category.name,
+        votePrice: contest.votePrice,
+      };
+
+      userResponseTracker.push({ ...currentState });
+      cache.put(sessionID, userResponseTracker, 600000);
+
+      return {
+        userID,
+        sessionID,
+        message,
+        continueSession: true,
+        msisdn
+      };
+    } catch (error) {
+      console.error('Code entry error:', error);
+      
+      const message = "An error occurred.\n" +
+        "Please try again.\n\n" +
+        "1. Try Again\n" +
+        "0. Back to Menu";
+
+      const currentState = {
+        sessionID,
+        userID,
+        level: 10,
+        msisdn,
+        message,
+        userData,
+        network,
+      };
+
+      userResponseTracker.push({ ...currentState });
+      cache.put(sessionID, userResponseTracker, 600000);
+
+      return {
+        userID,
+        sessionID,
+        message,
+        continueSession: true,
+        msisdn
+      };
+    }
+  }
+
+  /**
+   * Handle code confirmation
+   */
+  handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+    if (userData === '0') {
+      // Cancel - back to main menu
+      return this.handleNewSession(sessionID, msisdn, userID, network);
+    }
+
+    if (userData === '1') {
+      // Continue to amount entry
+      const message = `Enter number of votes:\n\n` +
+        `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n` +
+        `Min: 1 vote\n\n` +
+        `0. Cancel`;
+
+      const currentState = {
+        sessionID,
+        userID,
+        level: 12, // Code amount entry level
+        msisdn,
+        message,
+        userData,
+        network,
+        contestantId: lastResponse.contestantId,
+        contestantName: lastResponse.contestantName,
+        contestantCode: lastResponse.contestantCode,
+        contestId: lastResponse.contestId,
+        contestTitle: lastResponse.contestTitle,
+        categoryId: lastResponse.categoryId,
+        categoryName: lastResponse.categoryName,
+        votePrice: lastResponse.votePrice,
+      };
+
+      userResponseTracker.push({ ...currentState });
+      cache.put(sessionID, userResponseTracker, 600000);
+
+      return {
+        userID,
+        sessionID,
+        message,
+        continueSession: true,
+        msisdn
+      };
+    }
+
+    // Invalid input
+    const message = "Invalid option.\n\n" +
+      `Vote for: ${lastResponse.contestantName}\n` +
+      `Contest: ${lastResponse.contestTitle}\n\n` +
+      `1. Continue\n` +
+      `0. Cancel`;
+
+    return {
+      userID,
+      sessionID,
+      message,
+      continueSession: true,
+      msisdn
+    };
+  }
+
+  /**
+   * Handle code amount entry and initiate payment
+   */
+  handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+    if (userData === '0') {
+      // Cancel - back to main menu
+      return this.handleNewSession(sessionID, msisdn, userID, network);
+    }
+
+    const voteCount = parseInt(userData);
+
+    if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
+      const message = `Invalid number of votes.\n` +
+        `Please enter 1-100.\n\n` +
+        `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
+        `0. Cancel`;
+
+      return {
+        userID,
+        sessionID,
+        message,
+        continueSession: true,
+        msisdn
+      };
+    }
+
+    const amount = lastResponse.votePrice * voteCount;
+
+    // Store vote details for payment processing
+    const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+    
+    cache.put(uniqueRef, {
+      msisdn,
+      amount,
+      network,
+      contestId: lastResponse.contestId,
+      contestTitle: lastResponse.contestTitle,
+      categoryId: lastResponse.categoryId,
+      categoryName: lastResponse.categoryName,
+      contestantId: lastResponse.contestantId,
+      contestantName: lastResponse.contestantName,
+      contestantCode: lastResponse.contestantCode,
+      voteCount,
+      sessionID,
+      method: 'code-entry', // Track that this was via code entry
+    }, 600000);
+
+    // Initiate payment
+    this.initiatePayment(msisdn, amount, network, uniqueRef).catch(err => {
+      console.error('Payment initiation error:', err);
+    });
+
+    const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
+      `Voting for: ${lastResponse.contestantName}\n` +
+      `Contest: ${lastResponse.contestTitle}\n` +
+      `Category: ${lastResponse.categoryName}\n` +
+      `Votes: ${voteCount}\n` +
+      `Total: GHS ${amount.toFixed(2)}\n\n` +
+      `Approve on your phone.\n` +
+      `Ref: ${uniqueRef.substring(0, 12)}...`;
+
+    return {
+      userID,
+      sessionID,
+      message,
+      continueSession: false,
       msisdn
     };
   }
@@ -342,8 +690,8 @@ class ArkeselService {
    */
   handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
     if (userData === '0') {
-      // Cancel and go back
-      return this.handleContestSelection(sessionID, userID, msisdn, lastResponse.selectedContest, network, userResponseTracker, lastResponse);
+      // Cancel and go back to main menu
+      return this.handleNewSession(sessionID, msisdn, userID, network);
     }
 
     const amount = parseFloat(userData);
@@ -387,6 +735,7 @@ class ArkeselService {
       selectedContest: lastResponse.selectedContest,
       selectedContestant: lastResponse.selectedContestant,
       sessionID,
+      method: 'menu-browse', // Track that this was via menu browse
     }, 600000);
 
     // Initiate payment (fire and forget - handle response in webhook)
@@ -436,10 +785,10 @@ class ArkeselService {
         }
       });
 
-      console.log('Payment initiated:', response.data);
+      console.log('✅ Payment initiated:', response.data);
       return response.data;
     } catch (error) {
-      console.error('Payment initiation error:', error.response?.data || error.message);
+      console.error('❌ Payment initiation error:', error.response?.data || error.message);
       throw error;
     }
   }
@@ -535,6 +884,19 @@ class ArkeselService {
    */
   getShortcode() {
     return this.shortcode;
+  }
+
+  /**
+   * Error response helper
+   */
+  errorResponse(userID, sessionID, msisdn, message = 'An error occurred. Please try again.') {
+    return {
+      userID: userID || '',
+      sessionID: sessionID || '',
+      message,
+      continueSession: false,
+      msisdn: msisdn || ''
+    };
   }
 
   /**

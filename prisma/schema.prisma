@@ -213,25 +213,27 @@ model Category {
 // CONTESTANT MODEL
 // ============================================
 model Contestant {
-  id          String   @id @default(uuid())
-  categoryId  String
-  userId      String   // Owner (for quick filtering)
-  name        String
-  photo       String?
-  bio         String?  @db.Text
-  order       Int      @default(0)
-  voteCount   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(uuid())
+  categoryId     String
+  userId         String
+  name           String
+  photo          String?
+  bio            String?  @db.Text
+  order          Int      @default(0)
+  voteCount      Int      @default(0)
+  contestantCode String?  @unique  // ✅ ADD THIS - Optional, globally unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
   
   // Relations
-  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  votes       Vote[]
+  category       Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  votes          Vote[]
   
   @@index([categoryId])
   @@index([userId])
   @@index([order])
   @@index([voteCount])
+  @@index([contestantCode])  // ✅ ADD THIS INDEX
   @@map("contestants")
 }
 
