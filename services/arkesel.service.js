@@ -21,77 +21,290 @@ class ArkeselService {
    * @param {Object} requestData - Data from Arkesel USSD callback
    * @returns {Object} - USSD response
    */
-  processUSSDRequest(requestData) {
+  // processUSSDRequest(requestData) {
+  //   try {
+  //     const {
+  //       sessionID,
+  //       userID,
+  //       newSession,
+  //       msisdn,
+  //       userData,
+  //       network,
+  //     } = requestData;
+
+  //     // Validate required fields
+  //     if (!sessionID || !msisdn || !userID) {
+  //       return this.errorResponse(userID, sessionID, msisdn);
+  //     }
+
+  //     // Initialize new session
+  //     if (newSession) {
+  //       return this.handleNewSession(sessionID, msisdn, userID, network);
+  //     }
+
+  //     // Get existing session data
+  //     const userResponseTracker = cache.get(sessionID);
+
+  //     if (!userResponseTracker) {
+  //       return {
+  //         userID,
+  //         sessionID,
+  //         message: 'Session expired. Please dial the code again.',
+  //         continueSession: false,
+  //         msisdn
+  //       };
+  //     }
+
+  //     const lastResponse = userResponseTracker[userResponseTracker.length - 1];
+
+  //     // Route to appropriate handler based on current level
+  //     switch (lastResponse.level) {
+  //       case 1:
+  //         return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
+        
+  //       case 2:
+  //         return this.handleContestSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+  //       case 3:
+  //         return this.handleContestantSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+  //       case 4:
+  //         return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+  //       case 10: // Code entry level
+  //         return this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker);
+        
+  //       case 11: // Code confirmation level
+  //         return this.handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+  //       case 12: // Code amount entry level
+  //         return this.handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+  //       default:
+  //         return this.errorResponse(userID, sessionID, msisdn);
+  //     }
+  //   } catch (error) {
+  //     console.error('USSD processing error:', error);
+  //     return this.errorResponse(
+  //       requestData.userID,
+  //       requestData.sessionID,
+  //       requestData.msisdn
+  //     );
+  //   }
+  // }
+
+  /**
+   * Main USSD request processor
+   * This is called by your controller for every USSD interaction
+   */
+  async processUSSDRequest(requestData) {
     try {
-      const {
-        sessionID,
-        userID,
-        newSession,
-        msisdn,
-        userData,
-        network,
-      } = requestData;
+      const { sessionID, msisdn, userData, newSession } = requestData;
 
-      // Validate required fields
-      if (!sessionID || !msisdn || !userID) {
-        return this.errorResponse(userID, sessionID, msisdn);
-      }
+      // Get or create session
+      let sessionData = this.sessions.get(sessionID) || {
+        step: 'MENU',
+        phoneNumber: msisdn,
+      };
 
-      // Initialize new session
+      // Handle new session
       if (newSession) {
-        return this.handleNewSession(sessionID, msisdn, userID, network);
-      }
+        sessionData = {
+          step: 'MENU',
+          phoneNumber: msisdn,
+        };
+        this.sessions.set(sessionID, sessionData);
 
-      // Get existing session data
-      const userResponseTracker = cache.get(sessionID);
-
-      if (!userResponseTracker) {
         return {
-          userID,
-          sessionID,
-          message: 'Session expired. Please dial the code again.',
-          continueSession: false,
-          msisdn
+          userID: requestData.userID,
+          sessionID: requestData.sessionID,
+          message: 'Welcome to eBallot Voting\n\n1. Enter Contestant Code\n2. Browse Contests\n3. Check Vote Status\n4. Help',
+          continueSession: true,
+          msisdn: requestData.msisdn,
         };
       }
 
-      const lastResponse = userResponseTracker[userResponseTracker.length - 1];
+      const userInput = userData?.trim();
 
-      // Route to appropriate handler based on current level
-      switch (lastResponse.level) {
-        case 1:
-          return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
-        
-        case 2:
-          return this.handleContestSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-        case 3:
-          return this.handleContestantSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-        case 4:
-          return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-        case 10: // Code entry level
-          return this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker);
-        
-        case 11: // Code confirmation level
-          return this.handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-        case 12: // Code amount entry level
-          return this.handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-        default:
-          return this.errorResponse(userID, sessionID, msisdn);
+      // Handle cancel at any point
+      if (userInput === '0' && sessionData.step !== 'MENU') {
+        this.sessions.delete(sessionID);
+        return {
+          userID: requestData.userID,
+          sessionID: requestData.sessionID,
+          message: 'Transaction cancelled. Dial *928*928# to start again.',
+          continueSession: false,
+          msisdn: requestData.msisdn,
+        };
       }
+
+      // ✅ ROUTE TO APPROPRIATE HANDLER BASED ON STEP
+      switch (sessionData.step) {
+        case 'MENU':
+          return this.handleMainMenu(userInput, sessionData, requestData);
+
+        case 'ENTER_CODE':
+          return await this.handleContestantCode(userInput, sessionData, requestData);
+
+        case 'CONFIRM_VOTE':
+          // ✨ THIS IS WHERE YOU CALL handleVoteConfirmation!
+          return await this.handleVoteConfirmation(userInput, sessionData, requestData);
+
+        default:
+          this.sessions.delete(sessionID);
+          return {
+            userID: requestData.userID,
+            sessionID: requestData.sessionID,
+            message: 'Session expired. Dial *928*928# to start again.',
+            continueSession: false,
+            msisdn: requestData.msisdn,
+          };
+      }
+
     } catch (error) {
-      console.error('USSD processing error:', error);
-      return this.errorResponse(
-        requestData.userID,
-        requestData.sessionID,
-        requestData.msisdn
-      );
+      console.error('❌ USSD processing error:', error);
+      
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message: 'An error occurred. Please try again later.',
+        continueSession: false,
+        msisdn: requestData.msisdn,
+      };
     }
   }
+
+  /**
+   * Handle main menu selection
+   */
+  handleMainMenu(userInput, sessionData, requestData) {
+    if (userInput === '1') {
+      // User wants to enter contestant code
+      sessionData.step = 'ENTER_CODE';
+      this.sessions.set(requestData.sessionID, sessionData);
+
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message: 'Enter contestant code:\n\nExample: BA001\n\n0. Back to Menu',
+        continueSession: true,
+        msisdn: requestData.msisdn,
+      };
+    } 
+    else if (userInput === '2') {
+      // Browse contests
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message: 'Browse contests feature coming soon!\n\nDial *928*928# to try again.',
+        continueSession: false,
+        msisdn: requestData.msisdn,
+      };
+    }
+    else {
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message: 'Invalid option. Please dial *928*928# to try again.',
+        continueSession: false,
+        msisdn: requestData.msisdn,
+      };
+    }
+  }
+
+  /**
+   * Handle contestant code input
+   */
+  async handleContestantCode(userInput, sessionData, requestData) {
+    const prisma = require('../config/database');
+
+    try {
+      console.log('🔍 Looking up contestant code:', userInput);
+
+      // Look up contestant by code
+      const contestant = await prisma.contestant.findFirst({
+        where: {
+          contestantCode: userInput.toUpperCase(),
+          status: 'ACTIVE',
+        },
+        include: {
+          contest: {
+            include: {
+              category: true,
+            },
+          },
+        },
+      });
+
+      if (!contestant) {
+        return {
+          userID: requestData.userID,
+          sessionID: requestData.sessionID,
+          message: 
+            `Contestant code "${userInput}" not found.\n\n` +
+            `Please check and try again.\n\n` +
+            `0. Back to Menu`,
+          continueSession: true,
+          msisdn: requestData.msisdn,
+        };
+      }
+
+      console.log('✅ Contestant found:', contestant.name);
+
+      // Check if contest is active
+      if (contestant.contest.status !== 'ACTIVE' || contestant.contest.isPaused) {
+        return {
+          userID: requestData.userID,
+          sessionID: requestData.sessionID,
+          message: 
+            `Sorry, voting for this contest is currently closed.\n\n` +
+            `Dial *928*928# to try another contest.`,
+          continueSession: false,
+          msisdn: requestData.msisdn,
+        };
+      }
+
+      // Calculate vote details
+      const voteCount = 1; // Default to 1 vote
+      const totalAmount = contestant.contest.votePrice * voteCount;
+
+      // Store contestant details in session
+      sessionData.contestant = contestant;
+      sessionData.contest = contestant.contest;
+      sessionData.voteCount = voteCount;
+      sessionData.step = 'CONFIRM_VOTE'; // ✨ Move to confirmation step
+      sessionData.confirmationMessage = 
+        `Vote for: ${contestant.name}\n\n` +
+        `Contest: ${contestant.contest.title}\n` +
+        `Category: ${contestant.contest.category?.name || 'N/A'}\n` +
+        `Votes: ${voteCount}\n` +
+        `Total: GHS ${totalAmount.toFixed(2)}\n\n` +
+        `1. Confirm\n` +
+        `0. Cancel`;
+
+      this.sessions.set(requestData.sessionID, sessionData);
+
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message: sessionData.confirmationMessage,
+        continueSession: true,
+        msisdn: requestData.msisdn,
+      };
+
+    } catch (error) {
+      console.error('❌ Error looking up contestant:', error);
+      
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message: 'An error occurred. Please try again.\n\n0. Back to Menu',
+        continueSession: true,
+        msisdn: requestData.msisdn,
+      };
+    }
+  }
+
 
   /**
    * Handle new USSD session
@@ -1100,120 +1313,236 @@ class ArkeselService {
  * Handle vote confirmation and payment initiation
  * UPDATED: Now uses Paystack for payment instead of Arkesel
  */
-async handleVoteConfirmation(userInput, sessionData, requestData) {
-  const prisma = require('../config/database');
-  const PaymentService = require('./payment.service');
+// async handleVoteConfirmation(userInput, sessionData, requestData) {
+//   const prisma = require('../config/database');
+//   const PaymentService = require('./payment.service');
 
-  if (userInput === '1') {
-    try {
-      console.log('✅ User confirmed vote. Creating vote record...');
+//   if (userInput === '1') {
+//     try {
+//       console.log('✅ User confirmed vote. Creating vote record...');
 
-      // Create vote record in database
-      const vote = await prisma.vote.create({
-        data: {
-          contestantId: sessionData.contestant.id,
-          contestId: sessionData.contest.id,
-          voteCount: sessionData.voteCount || 1,
-          voterPhone: sessionData.phoneNumber,
-          status: 'PENDING',
-          voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
-        },
-      });
+//       // Create vote record in database
+//       const vote = await prisma.vote.create({
+//         data: {
+//           contestantId: sessionData.contestant.id,
+//           contestId: sessionData.contest.id,
+//           voteCount: sessionData.voteCount || 1,
+//           voterPhone: sessionData.phoneNumber,
+//           status: 'PENDING',
+//           voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
+//         },
+//       });
 
-      console.log('📝 Vote created:', vote.id);
+//       console.log('📝 Vote created:', vote.id);
 
-      // Calculate amount
-      const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
+//       // Calculate amount
+//       const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
 
-      // ✨ NEW: Use Paystack for payment instead of Arkesel
-      try {
-        console.log('💳 Initiating Paystack payment for USSD vote...');
+//       // ✨ NEW: Use Paystack for payment instead of Arkesel
+//       try {
+//         console.log('💳 Initiating Paystack payment for USSD vote...');
         
-        const paymentResult = await PaymentService.initializePaystackPayment(
-          vote.id,
-          sessionData.phoneNumber
-        );
+//         const paymentResult = await PaymentService.initializePaystackPayment(
+//           vote.id,
+//           sessionData.phoneNumber
+//         );
 
-        console.log('✅ Paystack payment initialized:', paymentResult.reference);
+//         console.log('✅ Paystack payment initialized:', paymentResult.reference);
 
-        // Update session
-        sessionData.step = 'PAYMENT_INITIATED';
-        sessionData.voteId = vote.id;
-        sessionData.paymentReference = paymentResult.reference;
-        sessionData.paymentUrl = paymentResult.authorizationUrl;
+//         // Update session
+//         sessionData.step = 'PAYMENT_INITIATED';
+//         sessionData.voteId = vote.id;
+//         sessionData.paymentReference = paymentResult.reference;
+//         sessionData.paymentUrl = paymentResult.authorizationUrl;
 
-        // Return success message with instructions
+//         // Return success message with instructions
+//         return {
+//           userID: requestData.userID,
+//           sessionID: requestData.sessionID,
+//           message: 
+//             `Payment Initiated!\n\n` +
+//             `Amount: GHS ${amount.toFixed(2)}\n` +
+//             `Reference: ${paymentResult.reference}\n\n` +
+//             `You will receive a payment prompt on your phone shortly.\n\n` +
+//             `Please approve the payment to complete your vote.\n\n` +
+//             `Thank you!`,
+//           continueSession: false, // End USSD session
+//           msisdn: requestData.msisdn,
+//         };
+
+//       } catch (paymentError) {
+//         console.error('❌ Payment initiation failed:', paymentError);
+
+//         // Delete the vote if payment fails
+//         await prisma.vote.delete({ where: { id: vote.id } });
+
+//         return {
+//           userID: requestData.userID,
+//           sessionID: requestData.sessionID,
+//           message: 
+//             `Payment Error\n\n` +
+//             `Unable to initiate payment at this time.\n\n` +
+//             `Please try again later or vote via our website.\n\n` +
+//             `Dial *928*928# to try again.`,
+//           continueSession: false,
+//           msisdn: requestData.msisdn,
+//         };
+//       }
+
+//     } catch (error) {
+//       console.error('❌ Vote creation failed:', error);
+
+//       return {
+//         userID: requestData.userID,
+//         sessionID: requestData.sessionID,
+//         message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
+//         continueSession: false,
+//         msisdn: requestData.msisdn,
+//       };
+//     }
+
+//   } else if (userInput === '0') {
+//     // Cancel
+//     this.sessions.delete(requestData.sessionID);
+//     return {
+//       userID: requestData.userID,
+//       sessionID: requestData.sessionID,
+//       message: 'Vote cancelled. Thank you!',
+//       continueSession: false,
+//       msisdn: requestData.msisdn,
+//     };
+
+//   } else {
+//     // Invalid input
+//     return {
+//       userID: requestData.userID,
+//       sessionID: requestData.sessionID,
+//       message: 
+//         `Invalid option.\n\n` +
+//         `${sessionData.confirmationMessage}\n\n` +
+//         `1. Confirm\n` +
+//         `0. Cancel`,
+//       continueSession: true,
+//       msisdn: requestData.msisdn,
+//     };
+//   }
+// }
+
+ /**
+   * Handle vote confirmation
+   * ✨ THIS IS THE METHOD YOU ASKED ABOUT!
+   * It's called when sessionData.step === 'CONFIRM_VOTE'
+   */
+  async handleVoteConfirmation(userInput, sessionData, requestData) {
+    const prisma = require('../config/database');
+    const PaymentService = require('./payment.service');
+
+    if (userInput === '1') {
+      try {
+        console.log('✅ User confirmed vote. Creating vote record...');
+
+        // Create vote record in database
+        const vote = await prisma.vote.create({
+          data: {
+            contestantId: sessionData.contestant.id,
+            contestId: sessionData.contest.id,
+            voteCount: sessionData.voteCount || 1,
+            voterPhone: sessionData.phoneNumber,
+            status: 'PENDING',
+            voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
+          },
+        });
+
+        console.log('📝 Vote created:', vote.id);
+
+        // Calculate amount
+        const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
+
+        // ✨ Initiate Paystack payment
+        try {
+          console.log('💳 Initiating Paystack payment...');
+          
+          const paymentResult = await PaymentService.initializePaystackPayment(
+            vote.id,
+            sessionData.phoneNumber
+          );
+
+          console.log('✅ Payment initialized:', paymentResult.reference);
+
+          // Clean up session
+          this.sessions.delete(requestData.sessionID);
+
+          // ✅ RETURN SUCCESS MESSAGE WITH PAYMENT LINK
+          return {
+            userID: requestData.userID,
+            sessionID: requestData.sessionID,
+            message: 
+              `✅ Vote Recorded!\n\n` +
+              `${sessionData.contestant.name}\n` +
+              `GHS ${amount.toFixed(2)}\n\n` +
+              `📱 Payment link sent via SMS.\n` +
+              `Check your phone!\n\n` +
+              `Ref: ${paymentResult.reference.substring(0, 20)}...`,
+            continueSession: false,
+            msisdn: requestData.msisdn,
+          };
+
+        } catch (paymentError) {
+          console.error('❌ Payment failed:', paymentError);
+
+          // Delete vote if payment fails
+          await prisma.vote.delete({ where: { id: vote.id } });
+
+          return {
+            userID: requestData.userID,
+            sessionID: requestData.sessionID,
+            message: 
+              `Payment Error\n\n` +
+              `Unable to process payment.\n\n` +
+              `Please try again.\n\n` +
+              `Dial *928*928#`,
+            continueSession: false,
+            msisdn: requestData.msisdn,
+          };
+        }
+
+      } catch (error) {
+        console.error('❌ Vote creation failed:', error);
+
         return {
           userID: requestData.userID,
           sessionID: requestData.sessionID,
-          message: 
-            `Payment Initiated!\n\n` +
-            `Amount: GHS ${amount.toFixed(2)}\n` +
-            `Reference: ${paymentResult.reference}\n\n` +
-            `You will receive a payment prompt on your phone shortly.\n\n` +
-            `Please approve the payment to complete your vote.\n\n` +
-            `Thank you!`,
-          continueSession: false, // End USSD session
-          msisdn: requestData.msisdn,
-        };
-
-      } catch (paymentError) {
-        console.error('❌ Payment initiation failed:', paymentError);
-
-        // Delete the vote if payment fails
-        await prisma.vote.delete({ where: { id: vote.id } });
-
-        return {
-          userID: requestData.userID,
-          sessionID: requestData.sessionID,
-          message: 
-            `Payment Error\n\n` +
-            `Unable to initiate payment at this time.\n\n` +
-            `Please try again later or vote via our website.\n\n` +
-            `Dial *928*928# to try again.`,
+          message: 'An error occurred.\n\nDial *928*928# to try again.',
           continueSession: false,
           msisdn: requestData.msisdn,
         };
       }
 
-    } catch (error) {
-      console.error('❌ Vote creation failed:', error);
-
+    } else if (userInput === '0') {
+      // User cancelled
+      this.sessions.delete(requestData.sessionID);
+      
       return {
         userID: requestData.userID,
         sessionID: requestData.sessionID,
-        message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
+        message: 'Vote cancelled.\n\nThank you!',
         continueSession: false,
         msisdn: requestData.msisdn,
       };
+
+    } else {
+      // Invalid input - show confirmation again
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message: 
+          `Invalid option.\n\n` +
+          `${sessionData.confirmationMessage}`,
+        continueSession: true,
+        msisdn: requestData.msisdn,
+      };
     }
-
-  } else if (userInput === '0') {
-    // Cancel
-    this.sessions.delete(requestData.sessionID);
-    return {
-      userID: requestData.userID,
-      sessionID: requestData.sessionID,
-      message: 'Vote cancelled. Thank you!',
-      continueSession: false,
-      msisdn: requestData.msisdn,
-    };
-
-  } else {
-    // Invalid input
-    return {
-      userID: requestData.userID,
-      sessionID: requestData.sessionID,
-      message: 
-        `Invalid option.\n\n` +
-        `${sessionData.confirmationMessage}\n\n` +
-        `1. Confirm\n` +
-        `0. Cancel`,
-      continueSession: true,
-      msisdn: requestData.msisdn,
-    };
   }
-}
 
 }
 
