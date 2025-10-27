@@ -220,8 +220,8 @@ class PaymentController {
         });
       }
 
-      // Process the USSD request through ArkeselService
-      const response = ArkeselService.processUSSDRequest(requestData);
+      // ✅ FIXED: Added await here!
+      const response = await ArkeselService.processUSSDRequest(requestData);
 
       console.log('✅ USSD Response:', JSON.stringify(response, null, 2));
 
@@ -229,6 +229,7 @@ class PaymentController {
       return res.status(200).json(response);
     } catch (error) {
       console.error('❌ Arkesel USSD callback error:', error);
+      console.error('❌ Error stack:', error.stack);
       
       // Always return a valid response to Arkesel
       return res.status(200).json({
