@@ -3,9 +3,8 @@ const cache = require('memory-cache');
 const prisma = require('../config/database');
 
 /**
- * Arkesel USSD Service
+ * Arkesel USSD Service - FIXED VERSION
  * Handles USSD voting and payment integration with contestant code support
- * API Documentation: https://developers.arkesel.com
  */
 class ArkeselService {
   constructor() {
@@ -17,11 +16,9 @@ class ArkeselService {
 
   /**
    * Process USSD request from Arkesel
-   * This is the main handler for incoming USSD requests
-   * @param {Object} requestData - Data from Arkesel USSD callback
-   * @returns {Object} - USSD response
+   * ⚠️ THIS METHOD MUST BE ASYNC!
    */
-  processUSSDRequest(requestData) {
+  async processUSSDRequest(requestData) {
     try {
       const {
         sessionID,
@@ -58,6 +55,7 @@ class ArkeselService {
       const lastResponse = userResponseTracker[userResponseTracker.length - 1];
 
       // Route to appropriate handler based on current level
+      // ⚠️ IMPORTANT: Use await for async handlers!
       switch (lastResponse.level) {
         case 1:
           return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
@@ -72,7 +70,7 @@ class ArkeselService {
           return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
         
         case 10: // Code entry level
-          return this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker);
+          return await this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker); // ✅ AWAIT
         
         case 11: // Code confirmation level
           return this.handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
@@ -213,6 +211,7 @@ class ArkeselService {
 
   /**
    * Handle contestant code entry
+   * ⚠️ ASYNC FUNCTION - database lookup
    */
   async handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker) {
     if (userData === '0') {
@@ -253,6 +252,8 @@ class ArkeselService {
     }
 
     try {
+      console.log(`🔍 Looking up contestant code: ${code}`); // Debug log
+
       // Look up contestant by code with all necessary details
       const contestant = await prisma.contestant.findUnique({
         where: { contestantCode: code },
@@ -272,6 +273,8 @@ class ArkeselService {
           }
         }
       });
+
+      console.log(`📊 Database result for ${code}:`, contestant ? 'FOUND' : 'NOT FOUND'); // Debug log
 
       if (!contestant) {
         const message = `Code not found: ${code}\n\n` +
@@ -360,6 +363,8 @@ class ArkeselService {
       userResponseTracker.push({ ...currentState });
       cache.put(sessionID, userResponseTracker, 600000);
 
+      console.log(`✅ Code lookup successful - returning confirmation screen`); // Debug log
+
       return {
         userID,
         sessionID,
@@ -368,7 +373,7 @@ class ArkeselService {
         msisdn
       };
     } catch (error) {
-      console.error('Code entry error:', error);
+      console.error('❌ Code entry error:', error);
       
       const message = "An error occurred.\n" +
         "Please try again.\n\n" +
@@ -504,7 +509,7 @@ class ArkeselService {
       contestantCode: lastResponse.contestantCode,
       voteCount,
       sessionID,
-      method: 'code-entry', // Track that this was via code entry
+      method: 'code-entry',
     }, 600000);
 
     // Initiate payment
@@ -542,7 +547,6 @@ class ArkeselService {
     switch (userData) {
       case '1':
         selectedContest = 'Best Artist 2025';
-        // TODO: Fetch contestants from database
         message = `${selectedContest} - Select contestant:\n` +
           "1. Sarkodie\n" +
           "2. Stonebwoy\n" +
@@ -577,7 +581,6 @@ class ArkeselService {
         break;
 
       case '0':
-        // Go back to main menu
         return this.handleNewSession(sessionID, msisdn, userID, network);
 
       default:
@@ -625,7 +628,6 @@ class ArkeselService {
     let selectedContestant;
 
     if (userData === '0') {
-      // Go back to contest selection
       message = "Select a contest to vote:\n" +
         "1. Best Artist 2025\n" +
         "2. Miss Ghana 2025\n" +
@@ -634,7 +636,6 @@ class ArkeselService {
       level = 2;
       continueSession = true;
     } else if (userData === '#') {
-      // Handle pagination if needed
       message = "Next page of contestants...\n" +
         "4. Contestant D\n" +
         "5. Contestant E\n\n" +
@@ -643,7 +644,6 @@ class ArkeselService {
       level = 3;
       continueSession = true;
     } else if (['1', '2', '3', '4', '5'].includes(userData)) {
-      // Valid contestant selection
       selectedContestant = userData;
       message = `Enter amount to vote (Min: GHS 1.00):\n\n` +
         "Vote costs apply.\n" +
@@ -690,7 +690,6 @@ class ArkeselService {
    */
   handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
     if (userData === '0') {
-      // Cancel and go back to main menu
       return this.handleNewSession(sessionID, msisdn, userID, network);
     }
 
@@ -724,10 +723,8 @@ class ArkeselService {
       };
     }
 
-    // Initiate mobile money payment
     const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
     
-    // Store payment reference in cache
     cache.put(uniqueRef, {
       msisdn,
       amount,
@@ -735,10 +732,9 @@ class ArkeselService {
       selectedContest: lastResponse.selectedContest,
       selectedContestant: lastResponse.selectedContestant,
       sessionID,
-      method: 'menu-browse', // Track that this was via menu browse
+      method: 'menu-browse',
     }, 600000);
 
-    // Initiate payment (fire and forget - handle response in webhook)
     this.initiatePayment(msisdn, amount, network, uniqueRef).catch(err => {
       console.error('Payment initiation error:', err);
     });
@@ -876,7 +872,7 @@ class ArkeselService {
       return 'airteltigo';
     }
 
-    return 'mtn'; // Default
+    return 'mtn';
   }
 
   /**
