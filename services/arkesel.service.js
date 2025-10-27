@@ -3,8 +3,9 @@ const cache = require('memory-cache');
 const prisma = require('../config/database');
 
 /**
- * Arkesel USSD Service - FIXED VERSION
+ * Arkesel USSD Service
  * Handles USSD voting and payment integration with contestant code support
+ * API Documentation: https://developers.arkesel.com
  */
 class ArkeselService {
   constructor() {
@@ -16,9 +17,11 @@ class ArkeselService {
 
   /**
    * Process USSD request from Arkesel
-   * ⚠️ THIS METHOD MUST BE ASYNC!
+   * This is the main handler for incoming USSD requests
+   * @param {Object} requestData - Data from Arkesel USSD callback
+   * @returns {Object} - USSD response
    */
-  async processUSSDRequest(requestData) {
+  processUSSDRequest(requestData) {
     try {
       const {
         sessionID,
@@ -55,7 +58,6 @@ class ArkeselService {
       const lastResponse = userResponseTracker[userResponseTracker.length - 1];
 
       // Route to appropriate handler based on current level
-      // ⚠️ IMPORTANT: Use await for async handlers!
       switch (lastResponse.level) {
         case 1:
           return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
@@ -70,7 +72,7 @@ class ArkeselService {
           return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
         
         case 10: // Code entry level
-          return await this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker); // ✅ AWAIT
+          return this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker);
         
         case 11: // Code confirmation level
           return this.handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
@@ -211,8 +213,191 @@ class ArkeselService {
 
   /**
    * Handle contestant code entry
-   * ⚠️ ASYNC FUNCTION - database lookup
    */
+  // async handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker) {
+  //   if (userData === '0') {
+  //     // Back to main menu
+  //     return this.handleNewSession(sessionID, msisdn, userID, network);
+  //   }
+
+  //   // Clean and validate code format
+  //   const code = userData.trim().toUpperCase();
+    
+  //   // Basic validation - codes should be alphanumeric, 3-10 characters
+  //   if (!/^[A-Z0-9]{3,10}$/i.test(code)) {
+  //     const message = "Invalid code format.\n" +
+  //       "Please enter a valid contestant code.\n\n" +
+  //       "Example: BA001\n\n" +
+  //       "0. Back to Menu";
+
+  //     const currentState = {
+  //       sessionID,
+  //       userID,
+  //       level: 10,
+  //       msisdn,
+  //       message,
+  //       userData,
+  //       network,
+  //     };
+
+  //     userResponseTracker.push({ ...currentState });
+  //     cache.put(sessionID, userResponseTracker, 600000);
+
+  //     return {
+  //       userID,
+  //       sessionID,
+  //       message,
+  //       continueSession: true,
+  //       msisdn
+  //     };
+  //   }
+
+  //   try {
+  //     // Look up contestant by code with all necessary details
+  //     const contestant = await prisma.contestant.findUnique({
+  //       where: { contestantCode: code },
+  //       include: {
+  //         category: {
+  //           include: {
+  //             contest: {
+  //               select: {
+  //                 id: true,
+  //                 title: true,
+  //                 votePrice: true,
+  //                 status: true,
+  //                 isPaused: true,
+  //               }
+  //             }
+  //           }
+  //         }
+  //       }
+  //     });
+
+  //     if (!contestant) {
+  //       const message = `Code not found: ${code}\n\n` +
+  //         "Please check the code and try again.\n\n" +
+  //         "1. Try Again\n" +
+  //         "0. Back to Menu";
+
+  //       const currentState = {
+  //         sessionID,
+  //         userID,
+  //         level: 10,
+  //         msisdn,
+  //         message,
+  //         userData,
+  //         network,
+  //       };
+
+  //       userResponseTracker.push({ ...currentState });
+  //       cache.put(sessionID, userResponseTracker, 600000);
+
+  //       return {
+  //         userID,
+  //         sessionID,
+  //         message,
+  //         continueSession: true,
+  //         msisdn
+  //       };
+  //     }
+
+  //     // Check if contest is active
+  //     const contest = contestant.category.contest;
+  //     if (contest.status !== 'ACTIVE' || contest.isPaused) {
+  //       const message = `Sorry, voting is currently closed for:\n` +
+  //         `${contest.title}\n\n` +
+  //         "1. Try Another Code\n" +
+  //         "0. Back to Menu";
+
+  //       const currentState = {
+  //         sessionID,
+  //         userID,
+  //         level: 10,
+  //         msisdn,
+  //         message,
+  //         userData,
+  //         network,
+  //       };
+
+  //       userResponseTracker.push({ ...currentState });
+  //       cache.put(sessionID, userResponseTracker, 600000);
+
+  //       return {
+  //         userID,
+  //         sessionID,
+  //         message,
+  //         continueSession: true,
+  //         msisdn
+  //       };
+  //     }
+
+  //     // Show confirmation with full details
+  //     const message = `Vote for: ${contestant.name}\n\n` +
+  //       `Contest: ${contest.title}\n` +
+  //       `Category: ${contestant.category.name}\n` +
+  //       `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
+  //       `1. Continue\n` +
+  //       `0. Cancel`;
+
+  //     const currentState = {
+  //       sessionID,
+  //       userID,
+  //       level: 11, // Code confirmation level
+  //       msisdn,
+  //       message,
+  //       userData,
+  //       network,
+  //       contestantId: contestant.id,
+  //       contestantName: contestant.name,
+  //       contestantCode: code,
+  //       contestId: contest.id,
+  //       contestTitle: contest.title,
+  //       categoryId: contestant.category.id,
+  //       categoryName: contestant.category.name,
+  //       votePrice: contest.votePrice,
+  //     };
+
+  //     userResponseTracker.push({ ...currentState });
+  //     cache.put(sessionID, userResponseTracker, 600000);
+
+  //     return {
+  //       userID,
+  //       sessionID,
+  //       message,
+  //       continueSession: true,
+  //       msisdn
+  //     };
+  //   } catch (error) {
+  //     console.error('Code entry error:', error);
+      
+  //     const message = "An error occurred.\n" +
+  //       "Please try again.\n\n" +
+  //       "1. Try Again\n" +
+  //       "0. Back to Menu";
+
+  //     const currentState = {
+  //       sessionID,
+  //       userID,
+  //       level: 10,
+  //       msisdn,
+  //       message,
+  //       userData,
+  //       network,
+  //     };
+
+  //     userResponseTracker.push({ ...currentState });
+  //     cache.put(sessionID, userResponseTracker, 600000);
+
+  //     return {
+  //       userID,
+  //       sessionID,
+  //       message,
+  //       continueSession: true,
+  //       msisdn
+  //     };
+  //   }
+  // }
+
   async handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker) {
     if (userData === '0') {
       // Back to main menu
@@ -509,7 +694,7 @@ class ArkeselService {
       contestantCode: lastResponse.contestantCode,
       voteCount,
       sessionID,
-      method: 'code-entry',
+      method: 'code-entry', // Track that this was via code entry
     }, 600000);
 
     // Initiate payment
@@ -547,6 +732,7 @@ class ArkeselService {
     switch (userData) {
       case '1':
         selectedContest = 'Best Artist 2025';
+        // TODO: Fetch contestants from database
         message = `${selectedContest} - Select contestant:\n` +
           "1. Sarkodie\n" +
           "2. Stonebwoy\n" +
@@ -581,6 +767,7 @@ class ArkeselService {
         break;
 
       case '0':
+        // Go back to main menu
         return this.handleNewSession(sessionID, msisdn, userID, network);
 
       default:
@@ -628,6 +815,7 @@ class ArkeselService {
     let selectedContestant;
 
     if (userData === '0') {
+      // Go back to contest selection
       message = "Select a contest to vote:\n" +
         "1. Best Artist 2025\n" +
         "2. Miss Ghana 2025\n" +
@@ -636,6 +824,7 @@ class ArkeselService {
       level = 2;
       continueSession = true;
     } else if (userData === '#') {
+      // Handle pagination if needed
       message = "Next page of contestants...\n" +
         "4. Contestant D\n" +
         "5. Contestant E\n\n" +
@@ -644,6 +833,7 @@ class ArkeselService {
       level = 3;
       continueSession = true;
     } else if (['1', '2', '3', '4', '5'].includes(userData)) {
+      // Valid contestant selection
       selectedContestant = userData;
       message = `Enter amount to vote (Min: GHS 1.00):\n\n` +
         "Vote costs apply.\n" +
@@ -690,6 +880,7 @@ class ArkeselService {
    */
   handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
     if (userData === '0') {
+      // Cancel and go back to main menu
       return this.handleNewSession(sessionID, msisdn, userID, network);
     }
 
@@ -723,8 +914,10 @@ class ArkeselService {
       };
     }
 
+    // Initiate mobile money payment
     const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
     
+    // Store payment reference in cache
     cache.put(uniqueRef, {
       msisdn,
       amount,
@@ -732,9 +925,10 @@ class ArkeselService {
       selectedContest: lastResponse.selectedContest,
       selectedContestant: lastResponse.selectedContestant,
       sessionID,
-      method: 'menu-browse',
+      method: 'menu-browse', // Track that this was via menu browse
     }, 600000);
 
+    // Initiate payment (fire and forget - handle response in webhook)
     this.initiatePayment(msisdn, amount, network, uniqueRef).catch(err => {
       console.error('Payment initiation error:', err);
     });
@@ -872,7 +1066,7 @@ class ArkeselService {
       return 'airteltigo';
     }
 
-    return 'mtn';
+    return 'mtn'; // Default
   }
 
   /**
