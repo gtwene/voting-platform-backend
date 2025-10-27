@@ -1095,6 +1095,126 @@ class ArkeselService {
   clearSession(sessionID) {
     cache.del(sessionID);
   }
+
+  /**
+ * Handle vote confirmation and payment initiation
+ * UPDATED: Now uses Paystack for payment instead of Arkesel
+ */
+async handleVoteConfirmation(userInput, sessionData, requestData) {
+  const prisma = require('../config/database');
+  const PaymentService = require('./payment.service');
+
+  if (userInput === '1') {
+    try {
+      console.log('✅ User confirmed vote. Creating vote record...');
+
+      // Create vote record in database
+      const vote = await prisma.vote.create({
+        data: {
+          contestantId: sessionData.contestant.id,
+          contestId: sessionData.contest.id,
+          voteCount: sessionData.voteCount || 1,
+          voterPhone: sessionData.phoneNumber,
+          status: 'PENDING',
+          voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
+        },
+      });
+
+      console.log('📝 Vote created:', vote.id);
+
+      // Calculate amount
+      const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
+
+      // ✨ NEW: Use Paystack for payment instead of Arkesel
+      try {
+        console.log('💳 Initiating Paystack payment for USSD vote...');
+        
+        const paymentResult = await PaymentService.initializePaystackPayment(
+          vote.id,
+          sessionData.phoneNumber
+        );
+
+        console.log('✅ Paystack payment initialized:', paymentResult.reference);
+
+        // Update session
+        sessionData.step = 'PAYMENT_INITIATED';
+        sessionData.voteId = vote.id;
+        sessionData.paymentReference = paymentResult.reference;
+        sessionData.paymentUrl = paymentResult.authorizationUrl;
+
+        // Return success message with instructions
+        return {
+          userID: requestData.userID,
+          sessionID: requestData.sessionID,
+          message: 
+            `Payment Initiated!\n\n` +
+            `Amount: GHS ${amount.toFixed(2)}\n` +
+            `Reference: ${paymentResult.reference}\n\n` +
+            `You will receive a payment prompt on your phone shortly.\n\n` +
+            `Please approve the payment to complete your vote.\n\n` +
+            `Thank you!`,
+          continueSession: false, // End USSD session
+          msisdn: requestData.msisdn,
+        };
+
+      } catch (paymentError) {
+        console.error('❌ Payment initiation failed:', paymentError);
+
+        // Delete the vote if payment fails
+        await prisma.vote.delete({ where: { id: vote.id } });
+
+        return {
+          userID: requestData.userID,
+          sessionID: requestData.sessionID,
+          message: 
+            `Payment Error\n\n` +
+            `Unable to initiate payment at this time.\n\n` +
+            `Please try again later or vote via our website.\n\n` +
+            `Dial *928*928# to try again.`,
+          continueSession: false,
+          msisdn: requestData.msisdn,
+        };
+      }
+
+    } catch (error) {
+      console.error('❌ Vote creation failed:', error);
+
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
+        continueSession: false,
+        msisdn: requestData.msisdn,
+      };
+    }
+
+  } else if (userInput === '0') {
+    // Cancel
+    this.sessions.delete(requestData.sessionID);
+    return {
+      userID: requestData.userID,
+      sessionID: requestData.sessionID,
+      message: 'Vote cancelled. Thank you!',
+      continueSession: false,
+      msisdn: requestData.msisdn,
+    };
+
+  } else {
+    // Invalid input
+    return {
+      userID: requestData.userID,
+      sessionID: requestData.sessionID,
+      message: 
+        `Invalid option.\n\n` +
+        `${sessionData.confirmationMessage}\n\n` +
+        `1. Confirm\n` +
+        `0. Cancel`,
+      continueSession: true,
+      msisdn: requestData.msisdn,
+    };
+  }
+}
+
 }
 
 module.exports = new ArkeselService();
