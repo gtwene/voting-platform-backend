@@ -21,290 +21,77 @@ class ArkeselService {
    * @param {Object} requestData - Data from Arkesel USSD callback
    * @returns {Object} - USSD response
    */
-  // processUSSDRequest(requestData) {
-  //   try {
-  //     const {
-  //       sessionID,
-  //       userID,
-  //       newSession,
-  //       msisdn,
-  //       userData,
-  //       network,
-  //     } = requestData;
-
-  //     // Validate required fields
-  //     if (!sessionID || !msisdn || !userID) {
-  //       return this.errorResponse(userID, sessionID, msisdn);
-  //     }
-
-  //     // Initialize new session
-  //     if (newSession) {
-  //       return this.handleNewSession(sessionID, msisdn, userID, network);
-  //     }
-
-  //     // Get existing session data
-  //     const userResponseTracker = cache.get(sessionID);
-
-  //     if (!userResponseTracker) {
-  //       return {
-  //         userID,
-  //         sessionID,
-  //         message: 'Session expired. Please dial the code again.',
-  //         continueSession: false,
-  //         msisdn
-  //       };
-  //     }
-
-  //     const lastResponse = userResponseTracker[userResponseTracker.length - 1];
-
-  //     // Route to appropriate handler based on current level
-  //     switch (lastResponse.level) {
-  //       case 1:
-  //         return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
-        
-  //       case 2:
-  //         return this.handleContestSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-  //       case 3:
-  //         return this.handleContestantSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-  //       case 4:
-  //         return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-  //       case 10: // Code entry level
-  //         return this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker);
-        
-  //       case 11: // Code confirmation level
-  //         return this.handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-  //       case 12: // Code amount entry level
-  //         return this.handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
-  //       default:
-  //         return this.errorResponse(userID, sessionID, msisdn);
-  //     }
-  //   } catch (error) {
-  //     console.error('USSD processing error:', error);
-  //     return this.errorResponse(
-  //       requestData.userID,
-  //       requestData.sessionID,
-  //       requestData.msisdn
-  //     );
-  //   }
-  // }
-
-  /**
-   * Main USSD request processor
-   * This is called by your controller for every USSD interaction
-   */
-  async processUSSDRequest(requestData) {
+  processUSSDRequest(requestData) {
     try {
-      const { sessionID, msisdn, userData, newSession } = requestData;
+      const {
+        sessionID,
+        userID,
+        newSession,
+        msisdn,
+        userData,
+        network,
+      } = requestData;
 
-      // Get or create session
-      let sessionData = this.sessions.get(sessionID) || {
-        step: 'MENU',
-        phoneNumber: msisdn,
-      };
+      // Validate required fields
+      if (!sessionID || !msisdn || !userID) {
+        return this.errorResponse(userID, sessionID, msisdn);
+      }
 
-      // Handle new session
+      // Initialize new session
       if (newSession) {
-        sessionData = {
-          step: 'MENU',
-          phoneNumber: msisdn,
-        };
-        this.sessions.set(sessionID, sessionData);
-
-        return {
-          userID: requestData.userID,
-          sessionID: requestData.sessionID,
-          message: 'Welcome to eBallot Voting\n\n1. Enter Contestant Code\n2. Browse Contests\n3. Check Vote Status\n4. Help',
-          continueSession: true,
-          msisdn: requestData.msisdn,
-        };
+        return this.handleNewSession(sessionID, msisdn, userID, network);
       }
 
-      const userInput = userData?.trim();
+      // Get existing session data
+      const userResponseTracker = cache.get(sessionID);
 
-      // Handle cancel at any point
-      if (userInput === '0' && sessionData.step !== 'MENU') {
-        this.sessions.delete(sessionID);
+      if (!userResponseTracker) {
         return {
-          userID: requestData.userID,
-          sessionID: requestData.sessionID,
-          message: 'Transaction cancelled. Dial *928*928# to start again.',
+          userID,
+          sessionID,
+          message: 'Session expired. Please dial the code again.',
           continueSession: false,
-          msisdn: requestData.msisdn,
+          msisdn
         };
       }
 
-      // ✅ ROUTE TO APPROPRIATE HANDLER BASED ON STEP
-      switch (sessionData.step) {
-        case 'MENU':
-          return this.handleMainMenu(userInput, sessionData, requestData);
+      const lastResponse = userResponseTracker[userResponseTracker.length - 1];
 
-        case 'ENTER_CODE':
-          return await this.handleContestantCode(userInput, sessionData, requestData);
-
-        case 'CONFIRM_VOTE':
-          // ✨ THIS IS WHERE YOU CALL handleVoteConfirmation!
-          return await this.handleVoteConfirmation(userInput, sessionData, requestData);
-
+      // Route to appropriate handler based on current level
+      switch (lastResponse.level) {
+        case 1:
+          return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
+        
+        case 2:
+          return this.handleContestSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        case 3:
+          return this.handleContestantSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        case 4:
+          return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        case 10: // Code entry level
+          return this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker);
+        
+        case 11: // Code confirmation level
+          return this.handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
+        case 12: // Code amount entry level
+          return this.handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
+        
         default:
-          this.sessions.delete(sessionID);
-          return {
-            userID: requestData.userID,
-            sessionID: requestData.sessionID,
-            message: 'Session expired. Dial *928*928# to start again.',
-            continueSession: false,
-            msisdn: requestData.msisdn,
-          };
+          return this.errorResponse(userID, sessionID, msisdn);
       }
-
     } catch (error) {
-      console.error('❌ USSD processing error:', error);
-      
-      return {
-        userID: requestData.userID,
-        sessionID: requestData.sessionID,
-        message: 'An error occurred. Please try again later.',
-        continueSession: false,
-        msisdn: requestData.msisdn,
-      };
+      console.error('USSD processing error:', error);
+      return this.errorResponse(
+        requestData.userID,
+        requestData.sessionID,
+        requestData.msisdn
+      );
     }
   }
-
-  /**
-   * Handle main menu selection
-   */
-  handleMainMenu(userInput, sessionData, requestData) {
-    if (userInput === '1') {
-      // User wants to enter contestant code
-      sessionData.step = 'ENTER_CODE';
-      this.sessions.set(requestData.sessionID, sessionData);
-
-      return {
-        userID: requestData.userID,
-        sessionID: requestData.sessionID,
-        message: 'Enter contestant code:\n\nExample: BA001\n\n0. Back to Menu',
-        continueSession: true,
-        msisdn: requestData.msisdn,
-      };
-    } 
-    else if (userInput === '2') {
-      // Browse contests
-      return {
-        userID: requestData.userID,
-        sessionID: requestData.sessionID,
-        message: 'Browse contests feature coming soon!\n\nDial *928*928# to try again.',
-        continueSession: false,
-        msisdn: requestData.msisdn,
-      };
-    }
-    else {
-      return {
-        userID: requestData.userID,
-        sessionID: requestData.sessionID,
-        message: 'Invalid option. Please dial *928*928# to try again.',
-        continueSession: false,
-        msisdn: requestData.msisdn,
-      };
-    }
-  }
-
-  /**
-   * Handle contestant code input
-   */
-  async handleContestantCode(userInput, sessionData, requestData) {
-    const prisma = require('../config/database');
-
-    try {
-      console.log('🔍 Looking up contestant code:', userInput);
-
-      // Look up contestant by code
-      const contestant = await prisma.contestant.findFirst({
-        where: {
-          contestantCode: userInput.toUpperCase(),
-          status: 'ACTIVE',
-        },
-        include: {
-          contest: {
-            include: {
-              category: true,
-            },
-          },
-        },
-      });
-
-      if (!contestant) {
-        return {
-          userID: requestData.userID,
-          sessionID: requestData.sessionID,
-          message: 
-            `Contestant code "${userInput}" not found.\n\n` +
-            `Please check and try again.\n\n` +
-            `0. Back to Menu`,
-          continueSession: true,
-          msisdn: requestData.msisdn,
-        };
-      }
-
-      console.log('✅ Contestant found:', contestant.name);
-
-      // Check if contest is active
-      if (contestant.contest.status !== 'ACTIVE' || contestant.contest.isPaused) {
-        return {
-          userID: requestData.userID,
-          sessionID: requestData.sessionID,
-          message: 
-            `Sorry, voting for this contest is currently closed.\n\n` +
-            `Dial *928*928# to try another contest.`,
-          continueSession: false,
-          msisdn: requestData.msisdn,
-        };
-      }
-
-      // Calculate vote details
-      const voteCount = 1; // Default to 1 vote
-      const totalAmount = contestant.contest.votePrice * voteCount;
-
-      // Store contestant details in session
-      sessionData.contestant = contestant;
-      sessionData.contest = contestant.contest;
-      sessionData.voteCount = voteCount;
-      sessionData.step = 'CONFIRM_VOTE'; // ✨ Move to confirmation step
-      sessionData.confirmationMessage = 
-        `Vote for: ${contestant.name}\n\n` +
-        `Contest: ${contestant.contest.title}\n` +
-        `Category: ${contestant.contest.category?.name || 'N/A'}\n` +
-        `Votes: ${voteCount}\n` +
-        `Total: GHS ${totalAmount.toFixed(2)}\n\n` +
-        `1. Confirm\n` +
-        `0. Cancel`;
-
-      this.sessions.set(requestData.sessionID, sessionData);
-
-      return {
-        userID: requestData.userID,
-        sessionID: requestData.sessionID,
-        message: sessionData.confirmationMessage,
-        continueSession: true,
-        msisdn: requestData.msisdn,
-      };
-
-    } catch (error) {
-      console.error('❌ Error looking up contestant:', error);
-      
-      return {
-        userID: requestData.userID,
-        sessionID: requestData.sessionID,
-        message: 'An error occurred. Please try again.\n\n0. Back to Menu',
-        continueSession: true,
-        msisdn: requestData.msisdn,
-      };
-    }
-  }
-
 
   /**
    * Handle new USSD session
