@@ -1027,6 +1027,9 @@ class ArkeselService {
 /**
  * Initiate payment via AppsNmobile (NOT Arkesel payment API)
  */
+/**
+ * Initiate payment via AppsNmobile (NOT Arkesel payment API)
+ */
 async initiatePayment(accountNumber, amount, network, merchantReference) {
   try {
     console.log('💳 Initiating payment via AppsNmobile...');
@@ -1038,7 +1041,7 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
       throw new Error('Payment data not found in cache');
     }
 
-    // Create a vote record first (connect to existing contest)
+    // Create a vote record first (connect to existing contest, contestant, and category)
     const PaymentService = require('./payment.service');
     const vote = await prisma.vote.create({
       data: {
@@ -1051,6 +1054,9 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
         },
         contest: {
           connect: { id: paymentData.contestId }
+        },
+        category: {
+          connect: { id: paymentData.categoryId }
         }
       },
     });
