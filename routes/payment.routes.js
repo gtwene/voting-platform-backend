@@ -114,6 +114,15 @@ const { validators } = require('../utils/validators');
  */
 
 /**
+ * APPSNMOBILE PAYMENT ROUTES
+ */
+router.post('/appsnmobile/initialize', PaymentController.initializeAppsnmobile);
+
+/**
+ * COMMON PAYMENT ROUTES
+ */
+
+/**
  * PAYSTACK PAYMENT ROUTES
  */
 router.post('/paystack/webhook', PaymentController.paystackWebhook);
@@ -140,14 +149,7 @@ router.post('/arkesel/complete', PaymentController.completeArkesel);
 router.get('/arkesel/shortcode', PaymentController.getArkeselShortcode);
 
 
-/**
- * APPSNMOBILE PAYMENT ROUTES
- */
-router.post('/appsnmobile/initialize', PaymentController.initializeAppsnmobile);
 
-/**
- * COMMON PAYMENT ROUTES
- */
 router.get(
   '/:id',
   validators.uuidParam,

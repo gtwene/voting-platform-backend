@@ -15,7 +15,7 @@ class ArkeselService {
     this.paymentBaseUrl = 'https://payment.arkesel.com/api/v1';
   }
 
-  /**
+  /** 
    * Process USSD request from Arkesel
    * This is the main handler for incoming USSD requests
    * @param {Object} requestData - Data from Arkesel USSD callback
@@ -951,37 +951,78 @@ class ArkeselService {
   /**
    * Initiate Arkesel payment
    */
-  async initiatePayment(accountNumber, amount, network, merchantReference) {
-    try {
-      const paymentRequest = {
-        account_number: this.formatPhoneNumber(accountNumber),
-        merchant_reference: merchantReference,
-        channel: "mobile-money",
-        provider: network.toLowerCase(),
-        transaction_type: "debit",
-        amount: amount,
-        purpose: "voting payment",
-        service_name: "eBallot Voting",
-        currency: "GHS",
-      };
+  // async initiatePayment(accountNumber, amount, network, merchantReference) {
+  //   try {
+  //     const paymentRequest = {
+  //       account_number: this.formatPhoneNumber(accountNumber),
+  //       merchant_reference: merchantReference,
+  //       channel: "mobile-money",
+  //       provider: network.toLowerCase(),
+  //       transaction_type: "debit",
+  //       amount: amount,
+  //       purpose: "voting payment",
+  //       service_name: "eBallot Voting",
+  //       currency: "GHS",
+  //     };
 
-      const response = await axios({
-        method: 'post',
-        url: `${this.paymentBaseUrl}/payment/charge/initiate`,
-        data: paymentRequest,
-        headers: {
-          'api-key': this.apiKey,
-          'Content-Type': 'application/json',
-        }
-      });
+  //     const response = await axios({
+  //       method: 'post',
+  //       url: `${this.paymentBaseUrl}/payment/charge/initiate`,
+  //       data: paymentRequest,
+  //       headers: {
+  //         'api-key': this.apiKey,
+  //         'Content-Type': 'application/json',
+  //       }
+  //     });
 
-      console.log('✅ Payment initiated:', response.data);
-      return response.data;
-    } catch (error) {
-      console.error('❌ Payment initiation error:', error.response?.data || error.message);
-      throw error;
+  //     console.log('✅ Payment initiated:', response.data);
+  //     return response.data;
+  //   } catch (error) {
+  //     console.error('❌ Payment initiation error:', error.response?.data || error.message);
+  //     throw error;
+  //   }
+  // }
+
+  /**
+ * Initiate payment via AppsNmobile (NOT Arkesel payment API)
+ */
+async initiatePayment(accountNumber, amount, network, merchantReference) {
+  try {
+    console.log('💳 Initiating payment via AppsNmobile...');
+    
+    // Get the payment data from cache
+    const paymentData = cache.get(merchantReference);
+    
+    if (!paymentData) {
+      throw new Error('Payment data not found in cache');
     }
+
+    // Create a vote record first
+    const PaymentService = require('./payment.service');
+    const vote = await prisma.vote.create({
+      data: {
+        contestantId: paymentData.contestantId,
+        contestId: paymentData.contestId,
+        voteCount: paymentData.voteCount,
+        voterPhone: accountNumber,
+        status: 'PENDING',
+        voterName: `USSD-${accountNumber.slice(-4)}`,
+      },
+    });
+
+    // Initialize payment with AppsNmobile
+    const result = await PaymentService.initializeUSSDPayment(
+      vote.id,
+      accountNumber
+    );
+
+    console.log('✅ AppsNmobile payment initiated:', result);
+    return result;
+  } catch (error) {
+    console.error('❌ Payment initiation error:', error.message);
+    throw error;
   }
+}
 
   /**
    * Verify Arkesel payment
