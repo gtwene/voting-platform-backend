@@ -1221,6 +1221,139 @@ class ArkeselService {
  * Handle vote confirmation and payment initiation
  * UPDATED: Now uses AppsNmobile for USSD payment instead of Paystack
  */
+// async handleVoteConfirmation(userInput, sessionData, requestData) {
+//   const prisma = require('../config/database');
+//   const PaymentService = require('./payment.service');
+
+//   if (userInput === '1') {
+//     try {
+//       console.log('✅ User confirmed vote. Creating vote record...');
+
+//       // Create vote record in database
+//       const vote = await prisma.vote.create({
+//         data: {
+//           contestantId: sessionData.contestant.id,
+//           contestId: sessionData.contest.id,
+//           voteCount: sessionData.voteCount || 1,
+//           voterPhone: sessionData.phoneNumber,
+//           status: 'PENDING',
+//           voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
+//         },
+//       });
+
+//       console.log('📝 Vote created:', vote.id);
+
+//       // Calculate amount
+//       const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
+
+//       // 🆕 NEW: Use AppsNmobile for USSD payment
+//       try {
+//         console.log('💳 Initiating AppsNmobile payment for USSD vote...');
+        
+//         // Use the new USSD payment method
+//         const paymentResult = await PaymentService.initializeUSSDPayment(
+//           vote.id,
+//           sessionData.phoneNumber
+//         );
+
+//         console.log('✅ AppsNmobile payment initialized:', paymentResult.reference);
+
+//         // Update session
+//         sessionData.step = 'PAYMENT_INITIATED';
+//         sessionData.voteId = vote.id;
+//         sessionData.paymentReference = paymentResult.reference;
+
+//         // Return success message with instructions
+//         return {
+//           userID: requestData.userID,
+//           sessionID: requestData.sessionID,
+//           message: 
+//             `Vote Recorded!\n\n` +
+//             `Contestant: ${sessionData.contestant.name}\n` +
+//             `Votes: ${sessionData.voteCount || 1}\n` +
+//             `Amount: GHS ${amount.toFixed(2)}\n\n` +
+//             `💰 PAYMENT PROMPT\n` +
+//             `Please approve the payment on your ${paymentResult.network} phone now.\n\n` +
+//             `Your vote will be counted once payment is approved.\n\n` +
+//             `Ref: ${paymentResult.reference.substring(0, 20)}`,
+//           continueSession: false, // End USSD session
+//           msisdn: requestData.msisdn,
+//         };
+
+//       } catch (paymentError) {
+//         console.error('❌ Payment initiation failed:', paymentError);
+
+//         // Delete the vote if payment fails
+//         await prisma.vote.delete({ where: { id: vote.id } });
+
+//         return {
+//           userID: requestData.userID,
+//           sessionID: requestData.sessionID,
+//           message: 
+//             `Payment Error\n\n` +
+//             `Unable to initiate payment.\n` +
+//             `${paymentError.message}\n\n` +
+//             `Please try again later.\n\n` +
+//             `Dial *928*928# to retry.`,
+//           continueSession: false,
+//           msisdn: requestData.msisdn,
+//         };
+//       }
+
+//     } catch (error) {
+//       console.error('❌ Vote creation failed:', error);
+
+//       return {
+//         userID: requestData.userID,
+//         sessionID: requestData.sessionID,
+//         message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
+//         continueSession: false,
+//         msisdn: requestData.msisdn,
+//       };
+//     }
+
+//   } else if (userInput === '0') {
+//     // Cancel
+//     this.sessions.delete(requestData.sessionID);
+//     return {
+//       userID: requestData.userID,
+//       sessionID: requestData.sessionID,
+//       message: 'Vote cancelled. Thank you!',
+//       continueSession: false,
+//       msisdn: requestData.msisdn,
+//     };
+
+//   } else {
+//     // Invalid input
+//     return {
+//       userID: requestData.userID,
+//       sessionID: requestData.sessionID,
+//       message: 
+//         `Invalid option.\n\n` +
+//         `${sessionData.confirmationMessage}\n\n` +
+//         `1. Confirm\n` +
+//         `0. Cancel`,
+//       continueSession: true,
+//       msisdn: requestData.msisdn,
+//     };
+//   }
+// }
+
+/**
+ * ============================================================================
+ * REPLACE THIS METHOD in your existing arkesel.service.js
+ * ============================================================================
+ * 
+ * Find the handleVoteConfirmation method (around line 1100-1216)
+ * and REPLACE it with this version
+ * 
+ * This is the ONLY change needed in arkesel.service.js
+ */
+
+/**
+ * Handle vote confirmation and payment initiation
+ * UPDATED: Uses AppsNmobile instead of Arkesel payment API
+ */
 async handleVoteConfirmation(userInput, sessionData, requestData) {
   const prisma = require('../config/database');
   const PaymentService = require('./payment.service');
@@ -1246,11 +1379,11 @@ async handleVoteConfirmation(userInput, sessionData, requestData) {
       // Calculate amount
       const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
 
-      // 🆕 NEW: Use AppsNmobile for USSD payment
+      // 🆕 CHANGED: Use AppsNmobile instead of Arkesel payment API
       try {
         console.log('💳 Initiating AppsNmobile payment for USSD vote...');
         
-        // Use the new USSD payment method
+        // Call the new USSD payment method
         const paymentResult = await PaymentService.initializeUSSDPayment(
           vote.id,
           sessionData.phoneNumber
@@ -1274,8 +1407,8 @@ async handleVoteConfirmation(userInput, sessionData, requestData) {
             `Amount: GHS ${amount.toFixed(2)}\n\n` +
             `💰 PAYMENT PROMPT\n` +
             `Please approve the payment on your ${paymentResult.network} phone now.\n\n` +
-            `Your vote will be counted once payment is approved.\n\n` +
-            `Ref: ${paymentResult.reference.substring(0, 20)}`,
+            `Your vote will be counted after payment approval.\n\n` +
+            `Thank you!`,
           continueSession: false, // End USSD session
           msisdn: requestData.msisdn,
         };
@@ -1293,7 +1426,7 @@ async handleVoteConfirmation(userInput, sessionData, requestData) {
             `Payment Error\n\n` +
             `Unable to initiate payment.\n` +
             `${paymentError.message}\n\n` +
-            `Please try again later.\n\n` +
+            `Please try again.\n\n` +
             `Dial *928*928# to retry.`,
           continueSession: false,
           msisdn: requestData.msisdn,
@@ -1338,6 +1471,10 @@ async handleVoteConfirmation(userInput, sessionData, requestData) {
     };
   }
 }
+
+// ============================================================================
+// END - This is the ONLY method that needs to change in arkesel.service.js
+// ============================================================================
 
 }
 

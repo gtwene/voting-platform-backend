@@ -130,290 +130,577 @@ class PaymentService {
   }
 
 
-   /**
-   * 🆕 Initialize USSD payment via AppsNmobile
-   * This is used for USSD voting payments
-   * @param {String} voteId - Vote ID
-   * @param {String} phoneNumber - Customer phone
-   * @returns {Object} - USSD payment initialization data
-   */
-  static async initializeUSSDPayment(voteId, phoneNumber) {
-    console.log('🆕 Initializing USSD payment with AppsNmobile...');
+  // //  /**
+  //  * 🆕 Initialize USSD payment via AppsNmobile
+  //  * This is used for USSD voting payments
+  //  * @param {String} voteId - Vote ID
+  //  * @param {String} phoneNumber - Customer phone
+  //  * @returns {Object} - USSD payment initialization data
+  //  */
+  // static async initializeUSSDPayment(voteId, phoneNumber) {
+  //   console.log('🆕 Initializing USSD payment with AppsNmobile...');
     
-    // Get vote details
-    const vote = await prisma.vote.findUnique({
-      where: { id: voteId },
-      include: {
-        contest: true,
-        contestant: {
-          select: {
-            name: true,
-          },
-        },
-      },
-    });
+  //   // Get vote details
+  //   const vote = await prisma.vote.findUnique({
+  //     where: { id: voteId },
+  //     include: {
+  //       contest: true,
+  //       contestant: {
+  //         select: {
+  //           name: true,
+  //         },
+  //       },
+  //     },
+  //   });
 
-    if (!vote) {
-      throw new Error('Vote not found');
-    }
+  //   if (!vote) {
+  //     throw new Error('Vote not found');
+  //   }
 
-    if (vote.status === 'COMPLETED') {
-      throw new Error('Vote already paid');
-    }
+  //   if (vote.status === 'COMPLETED') {
+  //     throw new Error('Vote already paid');
+  //   }
 
-    // Calculate amount
-    const amount = vote.contest.votePrice * vote.voteCount;
+  //   // Calculate amount
+  //   const amount = vote.contest.votePrice * vote.voteCount;
 
-    // Generate unique reference
-    const reference = `USSD-${Date.now()}-${voteId.substring(0, 8)}`;
+  //   // Generate unique reference
+  //   const reference = `USSD-${Date.now()}-${voteId.substring(0, 8)}`;
 
-    // Detect network
-    const network = AppsNmobileService.detectNetwork(phoneNumber);
+  //   // Detect network
+  //   const network = AppsNmobileService.detectNetwork(phoneNumber);
 
-    // Create payment record
-    const payment = await prisma.payment.create({
-      data: {
-        voteId,
-        contestId: vote.contestId,
-        userId: vote.userId,
-        amount: amount,
-        method: PAYMENT_METHODS.USSD, // or create APPSNMOBILE method
-        status: PAYMENT_STATUS.PENDING,
-        reference,
-        phoneNumber,
-        metadata: {
-          contestantName: vote.contestant.name,
-          voteCount: vote.voteCount,
-          network: network,
-          initiatedVia: 'USSD',
-          paymentGateway: 'AppsNmobile',
-        },
-      },
-    });
+  //   // Create payment record
+  //   const payment = await prisma.payment.create({
+  //     data: {
+  //       voteId,
+  //       contestId: vote.contestId,
+  //       userId: vote.userId,
+  //       amount: amount,
+  //       method: PAYMENT_METHODS.USSD, // or create APPSNMOBILE method
+  //       status: PAYMENT_STATUS.PENDING,
+  //       reference,
+  //       phoneNumber,
+  //       metadata: {
+  //         contestantName: vote.contestant.name,
+  //         voteCount: vote.voteCount,
+  //         network: network,
+  //         initiatedVia: 'USSD',
+  //         paymentGateway: 'AppsNmobile',
+  //       },
+  //     },
+  //   });
 
-    try {
-      // 🆕 Initiate payment with AppsNmobile
-      const paymentResult = await AppsNmobileService.initiatePayment({
-        phoneNumber: phoneNumber,
-        amount: amount,
-        reference: reference,
-        description: `Vote ${vote.contestant.name}`,
-      });
+  //   try {
+  //     // 🆕 Initiate payment with AppsNmobile
+  //     const paymentResult = await AppsNmobileService.initiatePayment({
+  //       phoneNumber: phoneNumber,
+  //       amount: amount,
+  //       reference: reference,
+  //       description: `Vote ${vote.contestant.name}`,
+  //     });
 
-      console.log('✅ AppsNmobile payment initiated:', paymentResult);
+  //     console.log('✅ AppsNmobile payment initiated:', paymentResult);
 
-      // Update payment metadata with AppsNmobile response
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: {
-          metadata: {
-            ...payment.metadata,
-            appsNmobileResponse: paymentResult,
-          },
-        },
-      });
+  //     // Update payment metadata with AppsNmobile response
+  //     await prisma.payment.update({
+  //       where: { id: payment.id },
+  //       data: {
+  //         metadata: {
+  //           ...payment.metadata,
+  //           appsNmobileResponse: paymentResult,
+  //         },
+  //       },
+  //     });
 
-      // Send SMS notification
-      try {
-        const formattedPhone = AppsNmobileService.formatPhoneNumber(phoneNumber);
-        const message = `Vote Payment Initiated!\n\n` +
-          `Contestant: ${vote.contestant.name}\n` +
-          `Votes: ${vote.voteCount}\n` +
-          `Amount: GHS ${amount}\n\n` +
-          `Please approve the payment prompt on your ${network} phone to complete your vote.\n\n` +
-          `Ref: ${reference.substring(0, 20)}\n\n` +
-          `eBallot Box`;
+  //     // Send SMS notification
+  //     try {
+  //       const formattedPhone = AppsNmobileService.formatPhoneNumber(phoneNumber);
+  //       const message = `Vote Payment Initiated!\n\n` +
+  //         `Contestant: ${vote.contestant.name}\n` +
+  //         `Votes: ${vote.voteCount}\n` +
+  //         `Amount: GHS ${amount}\n\n` +
+  //         `Please approve the payment prompt on your ${network} phone to complete your vote.\n\n` +
+  //         `Ref: ${reference.substring(0, 20)}\n\n` +
+  //         `eBallot Box`;
         
-        await smsService.sendSMS(formattedPhone, message);
-        console.log(`USSD payment SMS sent to ${formattedPhone}`);
-      } catch (smsError) {
-        console.error('Failed to send USSD SMS:', smsError.message);
-      }
+  //       await smsService.sendSMS(formattedPhone, message);
+  //       console.log(`USSD payment SMS sent to ${formattedPhone}`);
+  //     } catch (smsError) {
+  //       console.error('Failed to send USSD SMS:', smsError.message);
+  //     }
 
-      return {
-        paymentId: payment.id,
-        reference,
-        network: network,
-        amount: amount,
-        message: paymentResult.message,
-        success: paymentResult.success,
-      };
+  //     return {
+  //       paymentId: payment.id,
+  //       reference,
+  //       network: network,
+  //       amount: amount,
+  //       message: paymentResult.message,
+  //       success: paymentResult.success,
+  //     };
 
-    } catch (error) {
-      // Update payment status to failed
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { 
-          status: PAYMENT_STATUS.FAILED,
-          metadata: {
-            ...payment.metadata,
-            error: error.message,
-          },
+  //   } catch (error) {
+  //     // Update payment status to failed
+  //     await prisma.payment.update({
+  //       where: { id: payment.id },
+  //       data: { 
+  //         status: PAYMENT_STATUS.FAILED,
+  //         metadata: {
+  //           ...payment.metadata,
+  //           error: error.message,
+  //         },
+  //       },
+  //     });
+
+  //     throw new Error(
+  //       error.message || 'Failed to initialize USSD payment'
+  //     );
+  //   }
+  // }
+
+  /**
+ * 🆕 NEW: Initialize USSD payment via AppsNmobile
+ * This replaces the broken Arkesel payment API
+ * @param {String} voteId - Vote ID
+ * @param {String} phoneNumber - Customer phone
+ * @returns {Object} - USSD payment initialization data
+ */
+static async initializeUSSDPayment(voteId, phoneNumber) {
+  console.log('🆕 Initializing USSD payment with AppsNmobile...');
+  
+  // Get vote details
+  const vote = await prisma.vote.findUnique({
+    where: { id: voteId },
+    include: {
+      contest: true,
+      contestant: {
+        select: {
+          name: true,
         },
-      });
+      },
+    },
+  });
 
-      throw new Error(
-        error.message || 'Failed to initialize USSD payment'
-      );
-    }
+  if (!vote) {
+    throw new Error('Vote not found');
   }
 
+  if (vote.status === 'COMPLETED') {
+    throw new Error('Vote already paid');
+  }
 
-   /**
-   * 🆕 Complete USSD payment after AppsNmobile callback
-   * @param {String} reference - Payment reference
-   * @param {Object} callbackData - Callback data from AppsNmobile
-   * @returns {Object} - Completion result
-   */
-  static async completeUSSDPayment(reference, callbackData = {}) {
-    console.log('🎉 Completing USSD payment:', reference);
-    
-    const payment = await prisma.payment.findUnique({
-      where: { reference },
-      include: {
-        vote: {
-          include: {
-            contestant: true,
-            contest: true,
-          },
+  // Calculate amount
+  const amount = vote.contest.votePrice * vote.voteCount;
+
+  // Generate unique reference
+  const reference = `USSD-${Date.now()}-${voteId.substring(0, 8)}`;
+
+  // Detect network
+  const network = AppsNmobileService.detectNetwork(phoneNumber);
+
+  // Create payment record
+  const payment = await prisma.payment.create({
+    data: {
+      voteId,
+      contestId: vote.contestId,
+      userId: vote.userId,
+      amount: amount,
+      method: PAYMENT_METHODS.USSD,
+      status: PAYMENT_STATUS.PENDING,
+      reference,
+      phoneNumber,
+      metadata: {
+        contestantName: vote.contestant.name,
+        voteCount: vote.voteCount,
+        network: network,
+        initiatedVia: 'USSD',
+        paymentGateway: 'AppsNmobile',
+      },
+    },
+  });
+
+  try {
+    // 🆕 Initiate payment with AppsNmobile (NOT Arkesel)
+    const paymentResult = await AppsNmobileService.initiatePayment({
+      phoneNumber: phoneNumber,
+      amount: amount,
+      reference: reference,
+      description: `Vote ${vote.contestant.name}`,
+    });
+
+    console.log('✅ AppsNmobile payment initiated:', paymentResult);
+
+    // Update payment metadata
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: {
+        metadata: {
+          ...payment.metadata,
+          appsNmobileResponse: paymentResult,
         },
       },
     });
 
-    if (!payment) {
-      throw new Error('Payment not found');
-    }
-
-    if (payment.status === 'COMPLETED') {
-      return {
-        success: true,
-        message: 'Payment already completed',
-        payment,
-      };
-    }
-
-    // Update payment and vote in transaction
-    const result = await prisma.$transaction(async (tx) => {
-      const updatedPayment = await tx.payment.update({
-        where: { id: payment.id },
-        data: {
-          status: 'COMPLETED',
-          metadata: {
-            ...payment.metadata,
-            appsNmobileCallback: callbackData,
-            completedAt: new Date().toISOString(),
-          },
-        },
-      });
-
-      const updatedVote = await tx.vote.update({
-        where: { id: payment.voteId },
-        data: { status: 'COMPLETED' },
-      });
-
-      const updatedContestant = await tx.contestant.update({
-        where: { id: payment.vote.contestantId },
-        data: {
-          voteCount: {
-            increment: payment.vote.voteCount,
-          },
-        },
-      });
-
-      return {
-        payment: updatedPayment,
-        vote: updatedVote,
-        contestant: updatedContestant,
-      };
-    });
-
-    console.log('✅ Payment completed and vote counted!');
-
-    // Send success SMS
+    // Send SMS notification
     try {
-      const phoneNumber = payment.phoneNumber || payment.vote.voterPhone;
-      if (phoneNumber) {
-        const message = `Payment Successful!\n\n` +
-          `Your ${payment.vote.voteCount} vote(s) for ${payment.vote.contestant.name} have been recorded.\n\n` +
-          `Amount: GHS ${payment.amount}\n` +
-          `Reference: ${reference}\n\n` +
-          `Thank you for voting!\n\neBallot Box`;
-        
-        await smsService.sendSMS(phoneNumber, message);
-      }
+      const formattedPhone = AppsNmobileService.formatPhoneNumber(phoneNumber);
+      const message = `Vote Payment Initiated!\n\n` +
+        `Contestant: ${vote.contestant.name}\n` +
+        `Votes: ${vote.voteCount}\n` +
+        `Amount: GHS ${amount}\n\n` +
+        `Please approve the payment prompt on your ${network} phone.\n\n` +
+        `Ref: ${reference.substring(0, 20)}\n\n` +
+        `eBallot Box`;
+      
+      await smsService.sendSMS(formattedPhone, message);
+      console.log(`USSD payment SMS sent to ${formattedPhone}`);
     } catch (smsError) {
-      console.error('Failed to send USSD payment success SMS:', smsError.message);
+      console.error('Failed to send USSD SMS:', smsError.message);
     }
 
     return {
-      success: true,
-      message: 'Payment completed successfully',
-      payment: result.payment,
-      vote: result.vote,
+      paymentId: payment.id,
+      reference,
+      network: network,
+      amount: amount,
+      message: paymentResult.message,
+      success: paymentResult.success,
     };
-  }
 
-
-  /**
-   * 🆕 Verify USSD payment (AppsNmobile)
-   * @param {String} reference - Payment reference
-   * @returns {Object} - Payment verification result
-   */
-  static async verifyUSSDPayment(reference) {
-    console.log('=== USSD PAYMENT VERIFICATION START ===');
-    console.log('Reference:', reference);
-
-    const payment = await prisma.payment.findUnique({
-      where: { reference },
-      include: {
-        vote: {
-          include: {
-            contestant: true,
-            contest: true,
-          },
+  } catch (error) {
+    // Update payment status to failed
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { 
+        status: PAYMENT_STATUS.FAILED,
+        metadata: {
+          ...payment.metadata,
+          error: error.message,
         },
       },
     });
 
-    if (!payment) {
-      throw new Error('Payment not found');
-    }
+    throw new Error(
+      error.message || 'Failed to initialize USSD payment'
+    );
+  }
+}
 
-    // Check if already completed
-    if (payment.status === 'COMPLETED') {
+
+  //  /**
+  //  * 🆕 Complete USSD payment after AppsNmobile callback
+  //  * @param {String} reference - Payment reference
+  //  * @param {Object} callbackData - Callback data from AppsNmobile
+  //  * @returns {Object} - Completion result
+  //  */
+  // static async completeUSSDPayment(reference, callbackData = {}) {
+  //   console.log('🎉 Completing USSD payment:', reference);
+    
+  //   const payment = await prisma.payment.findUnique({
+  //     where: { reference },
+  //     include: {
+  //       vote: {
+  //         include: {
+  //           contestant: true,
+  //           contest: true,
+  //         },
+  //       },
+  //     },
+  //   });
+
+  //   if (!payment) {
+  //     throw new Error('Payment not found');
+  //   }
+
+  //   if (payment.status === 'COMPLETED') {
+  //     return {
+  //       success: true,
+  //       message: 'Payment already completed',
+  //       payment,
+  //     };
+  //   }
+
+  //   // Update payment and vote in transaction
+  //   const result = await prisma.$transaction(async (tx) => {
+  //     const updatedPayment = await tx.payment.update({
+  //       where: { id: payment.id },
+  //       data: {
+  //         status: 'COMPLETED',
+  //         metadata: {
+  //           ...payment.metadata,
+  //           appsNmobileCallback: callbackData,
+  //           completedAt: new Date().toISOString(),
+  //         },
+  //       },
+  //     });
+
+  //     const updatedVote = await tx.vote.update({
+  //       where: { id: payment.voteId },
+  //       data: { status: 'COMPLETED' },
+  //     });
+
+  //     const updatedContestant = await tx.contestant.update({
+  //       where: { id: payment.vote.contestantId },
+  //       data: {
+  //         voteCount: {
+  //           increment: payment.vote.voteCount,
+  //         },
+  //       },
+  //     });
+
+  //     return {
+  //       payment: updatedPayment,
+  //       vote: updatedVote,
+  //       contestant: updatedContestant,
+  //     };
+  //   });
+
+  //   console.log('✅ Payment completed and vote counted!');
+
+  //   // Send success SMS
+  //   try {
+  //     const phoneNumber = payment.phoneNumber || payment.vote.voterPhone;
+  //     if (phoneNumber) {
+  //       const message = `Payment Successful!\n\n` +
+  //         `Your ${payment.vote.voteCount} vote(s) for ${payment.vote.contestant.name} have been recorded.\n\n` +
+  //         `Amount: GHS ${payment.amount}\n` +
+  //         `Reference: ${reference}\n\n` +
+  //         `Thank you for voting!\n\neBallot Box`;
+        
+  //       await smsService.sendSMS(phoneNumber, message);
+  //     }
+  //   } catch (smsError) {
+  //     console.error('Failed to send USSD payment success SMS:', smsError.message);
+  //   }
+
+  //   return {
+  //     success: true,
+  //     message: 'Payment completed successfully',
+  //     payment: result.payment,
+  //     vote: result.vote,
+  //   };
+  // }
+
+  /**
+ * 🆕 NEW: Complete USSD payment after AppsNmobile callback
+ * @param {String} reference - Payment reference
+ * @param {Object} callbackData - Callback data from AppsNmobile
+ * @returns {Object} - Completion result
+ */
+static async completeUSSDPayment(reference, callbackData = {}) {
+  console.log('🎉 Completing USSD payment:', reference);
+  
+  const payment = await prisma.payment.findUnique({
+    where: { reference },
+    include: {
+      vote: {
+        include: {
+          contestant: true,
+          contest: true,
+        },
+      },
+    },
+  });
+
+  if (!payment) {
+    throw new Error('Payment not found');
+  }
+
+  if (payment.status === 'COMPLETED') {
+    return {
+      success: true,
+      message: 'Payment already completed',
+      payment,
+    };
+  }
+
+  // Update payment and vote in transaction
+  const result = await prisma.$transaction(async (tx) => {
+    const updatedPayment = await tx.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: 'COMPLETED',
+        metadata: {
+          ...payment.metadata,
+          appsNmobileCallback: callbackData,
+          completedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    const updatedVote = await tx.vote.update({
+      where: { id: payment.voteId },
+      data: { status: 'COMPLETED' },
+    });
+
+    const updatedContestant = await tx.contestant.update({
+      where: { id: payment.vote.contestantId },
+      data: {
+        voteCount: {
+          increment: payment.vote.voteCount,
+        },
+      },
+    });
+
+    return {
+      payment: updatedPayment,
+      vote: updatedVote,
+      contestant: updatedContestant,
+    };
+  });
+
+  console.log('✅ Payment completed and vote counted!');
+
+  // Send success SMS
+  try {
+    const phoneNumber = payment.phoneNumber || payment.vote.voterPhone;
+    if (phoneNumber) {
+      const message = `Payment Successful!\n\n` +
+        `Your ${payment.vote.voteCount} vote(s) for ${payment.vote.contestant.name} have been recorded.\n\n` +
+        `Amount: GHS ${payment.amount}\n` +
+        `Reference: ${reference}\n\n` +
+        `Thank you for voting!\n\neBallot Box`;
+      
+      await smsService.sendSMS(phoneNumber, message);
+    }
+  } catch (smsError) {
+    console.error('Failed to send USSD payment success SMS:', smsError.message);
+  }
+
+  return {
+    success: true,
+    message: 'Payment completed successfully',
+    payment: result.payment,
+    vote: result.vote,
+  };
+}
+
+
+  // /**
+  //  * 🆕 Verify USSD payment (AppsNmobile)
+  //  * @param {String} reference - Payment reference
+  //  * @returns {Object} - Payment verification result
+  //  */
+  // static async verifyUSSDPayment(reference) {
+  //   console.log('=== USSD PAYMENT VERIFICATION START ===');
+  //   console.log('Reference:', reference);
+
+  //   const payment = await prisma.payment.findUnique({
+  //     where: { reference },
+  //     include: {
+  //       vote: {
+  //         include: {
+  //           contestant: true,
+  //           contest: true,
+  //         },
+  //       },
+  //     },
+  //   });
+
+  //   if (!payment) {
+  //     throw new Error('Payment not found');
+  //   }
+
+  //   // Check if already completed
+  //   if (payment.status === 'COMPLETED') {
+  //     return {
+  //       success: true,
+  //       message: 'Payment already verified',
+  //       payment,
+  //     };
+  //   }
+
+  //   try {
+  //     // Check transaction status with AppsNmobile
+  //     const statusResult = await AppsNmobileService.checkTransactionStatus(reference);
+      
+  //     console.log('AppsNmobile status check result:', statusResult);
+
+  //     // Check if payment was successful (status code 000 means success)
+  //     const isSuccess = statusResult.status?.startsWith('000');
+
+  //     if (isSuccess) {
+  //       // Complete the payment
+  //       return await this.completeUSSDPayment(reference, statusResult.data);
+  //     } else {
+  //       return {
+  //         success: false,
+  //         message: 'Payment is still pending or failed',
+  //         status: statusResult.status,
+  //         payment,
+  //       };
+  //     }
+
+  //   } catch (error) {
+  //     console.error('USSD payment verification error:', error);
+  //     throw error;
+  //   }
+  // }
+
+  /**
+ * 🆕 NEW: Verify USSD payment status
+ * @param {String} reference - Payment reference
+ * @returns {Object} - Verification result
+ */
+static async verifyUSSDPayment(reference) {
+  console.log('🔍 Verifying USSD payment:', reference);
+
+  const payment = await prisma.payment.findUnique({
+    where: { reference },
+    include: {
+      vote: {
+        include: {
+          contestant: true,
+          contest: true,
+        },
+      },
+    },
+  });
+
+  if (!payment) {
+    throw new Error('Payment not found');
+  }
+
+  // Check if already completed
+  if (payment.status === 'COMPLETED') {
+    return {
+      success: true,
+      message: 'Payment already verified',
+      payment,
+    };
+  }
+
+  try {
+    // Check transaction status with AppsNmobile
+    const statusResult = await AppsNmobileService.checkTransactionStatus(reference);
+    
+    console.log('AppsNmobile status result:', statusResult);
+
+    // Check if payment was successful (status code 000 means success)
+    const isSuccess = statusResult.status?.startsWith('000');
+
+    if (isSuccess) {
+      // Complete the payment
+      return await this.completeUSSDPayment(reference, statusResult.data);
+    } else {
       return {
-        success: true,
-        message: 'Payment already verified',
+        success: false,
+        message: 'Payment is pending or failed',
+        status: statusResult.status,
         payment,
       };
     }
 
-    try {
-      // Check transaction status with AppsNmobile
-      const statusResult = await AppsNmobileService.checkTransactionStatus(reference);
-      
-      console.log('AppsNmobile status check result:', statusResult);
-
-      // Check if payment was successful (status code 000 means success)
-      const isSuccess = statusResult.status?.startsWith('000');
-
-      if (isSuccess) {
-        // Complete the payment
-        return await this.completeUSSDPayment(reference, statusResult.data);
-      } else {
-        return {
-          success: false,
-          message: 'Payment is still pending or failed',
-          status: statusResult.status,
-          payment,
-        };
-      }
-
-    } catch (error) {
-      console.error('USSD payment verification error:', error);
-      throw error;
-    }
+  } catch (error) {
+    console.error('USSD payment verification error:', error);
+    throw error;
   }
+}
+
+// ============================================================================
+// END OF NEW METHODS - Add the above methods to your PaymentService class
+// ============================================================================
+
 
   /**
    * Verify Paystack payment
@@ -607,58 +894,111 @@ class PaymentService {
   }
 
 
-   /**
-   * 🆕 Handle AppsNmobile payment callback
-   * This is called when AppsNmobile sends payment status
-   * @param {Object} callbackData - Callback payload
-   * @returns {Object} - Processing result
-   */
-  static async handleAppsNmobileCallback(callbackData) {
-    try {
-      console.log('📥 Received AppsNmobile callback:', callbackData);
+  //  /**
+  //  * 🆕 Handle AppsNmobile payment callback
+  //  * This is called when AppsNmobile sends payment status
+  //  * @param {Object} callbackData - Callback payload
+  //  * @returns {Object} - Processing result
+  //  */
+  // static async handleAppsNmobileCallback(callbackData) {
+  //   try {
+  //     console.log('📥 Received AppsNmobile callback:', callbackData);
 
-      // Process callback using AppsNmobile service
-      const processedCallback = AppsNmobileService.processCallback(callbackData);
+  //     // Process callback using AppsNmobile service
+  //     const processedCallback = AppsNmobileService.processCallback(callbackData);
       
-      const { success, transactionRef, status, description } = processedCallback;
+  //     const { success, transactionRef, status, description } = processedCallback;
 
-      if (success) {
-        // Payment successful - complete the payment
-        const result = await this.completeUSSDPayment(transactionRef, callbackData);
-        return result;
-      } else {
-        // Payment failed - update payment status
-        const payment = await prisma.payment.findUnique({
-          where: { reference: transactionRef },
-        });
+  //     if (success) {
+  //       // Payment successful - complete the payment
+  //       const result = await this.completeUSSDPayment(transactionRef, callbackData);
+  //       return result;
+  //     } else {
+  //       // Payment failed - update payment status
+  //       const payment = await prisma.payment.findUnique({
+  //         where: { reference: transactionRef },
+  //       });
 
-        if (payment) {
-          await prisma.payment.update({
-            where: { id: payment.id },
-            data: {
-              status: PAYMENT_STATUS.FAILED,
-              metadata: {
-                ...payment.metadata,
-                failureReason: description,
-                failureStatus: status,
-                appsNmobileCallback: callbackData,
-              },
+  //       if (payment) {
+  //         await prisma.payment.update({
+  //           where: { id: payment.id },
+  //           data: {
+  //             status: PAYMENT_STATUS.FAILED,
+  //             metadata: {
+  //               ...payment.metadata,
+  //               failureReason: description,
+  //               failureStatus: status,
+  //               appsNmobileCallback: callbackData,
+  //             },
+  //           },
+  //         });
+  //       }
+
+  //       return {
+  //         success: false,
+  //         message: description || 'Payment failed',
+  //         status: status,
+  //       };
+  //     }
+
+  //   } catch (error) {
+  //     console.error('❌ Callback handling error:', error);
+  //     throw error;
+  //   }
+  // }
+
+  /**
+ * 🆕 NEW: Handle AppsNmobile payment callback
+ * @param {Object} callbackData - Callback payload
+ * @returns {Object} - Processing result
+ */
+static async handleAppsNmobileCallback(callbackData) {
+  try {
+    console.log('📥 Received AppsNmobile callback:', callbackData);
+
+    // Process callback
+    const processedCallback = AppsNmobileService.processCallback(callbackData);
+    
+    const { success, transactionRef, status, description } = processedCallback;
+
+    if (success) {
+      // Payment successful - complete the payment
+      const result = await this.completeUSSDPayment(transactionRef, callbackData);
+      return result;
+    } else {
+      // Payment failed - update payment status
+      const payment = await prisma.payment.findUnique({
+        where: { reference: transactionRef },
+      });
+
+      if (payment) {
+        await prisma.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: PAYMENT_STATUS.FAILED,
+            metadata: {
+              ...payment.metadata,
+              failureReason: description,
+              failureStatus: status,
+              appsNmobileCallback: callbackData,
             },
-          });
-        }
-
-        return {
-          success: false,
-          message: description || 'Payment failed',
-          status: status,
-        };
+          },
+        });
       }
 
-    } catch (error) {
-      console.error('❌ Callback handling error:', error);
-      throw error;
+      return {
+        success: false,
+        message: description || 'Payment failed',
+        status: status,
+      };
     }
+
+  } catch (error) {
+    console.error('❌ Callback handling error:', error);
+    throw error;
   }
+}
+
 
   /**
    * Get payment by ID
