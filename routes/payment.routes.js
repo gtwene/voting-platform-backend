@@ -121,6 +121,14 @@ router.get('/paystack/callback', PaymentController.paystackCallback);
 router.post('/paystack/initialize', PaymentController.initializePaystack);
 router.get('/paystack/verify/:reference', PaymentController.verifyPaystack);
 
+
+/**
+ * APPSNMOBILE PAYMENT ROUTES (FOR USSD)
+ */
+router.post('/appsnmobile/callback', PaymentController.appsnmobileCallback);
+router.get('/appsnmobile/verify/:reference', PaymentController.verifyAppsnmobile);
+router.post('/appsnmobile/test', PaymentController.testAppsnmobile);
+
 /**
  * ARKESEL USSD PAYMENT ROUTES
  */

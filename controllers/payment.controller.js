@@ -9,6 +9,119 @@ const ApiResponse = require('../utils/response.util');
 class PaymentController {
 
   /**
+ * AppsNmobile payment callback
+ * @route POST /api/payments/appsnmobile/callback
+ */
+static async appsnmobileCallback(req, res) {
+  try {
+    console.log('========================================');
+    console.log('📥 AppsNmobile Callback Received');
+    console.log('========================================');
+    console.log('Body:', req.body);
+    console.log('========================================');
+
+    const callbackData = req.body;
+
+    if (!callbackData.trans_ref) {
+      console.error('❌ Missing transaction reference in callback');
+      return res.status(400).json({
+        success: false,
+        message: 'Missing transaction reference',
+      });
+    }
+
+    const result = await PaymentService.handleAppsNmobileCallback(callbackData);
+
+    console.log('✅ Callback processed successfully:', result);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Callback received and processed',
+      data: result,
+    });
+
+  } catch (error) {
+    console.error('❌ AppsNmobile callback error:', error);
+    
+    return res.status(200).json({
+      success: false,
+      message: 'Callback received but processing failed',
+      error: error.message,
+    });
+  }
+}
+
+/**
+ * Verify AppsNmobile payment
+ * @route GET /api/payments/appsnmobile/verify/:reference
+ */
+static async verifyAppsnmobile(req, res) {
+  try {
+    const { reference } = req.params;
+
+    console.log('🔍 Manual USSD payment verification requested:', reference);
+
+    if (!reference) {
+      return res.status(400).json({
+        success: false,
+        message: 'Payment reference is required',
+      });
+    }
+
+    const result = await PaymentService.verifyUSSDPayment(reference);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Payment verification completed',
+      data: result,
+    });
+
+  } catch (error) {
+    console.error('❌ USSD payment verification error:', error);
+    
+    return res.status(400).json({
+      success: false,
+      message: error.message || 'Payment verification failed',
+    });
+  }
+}
+
+/**
+ * Test AppsNmobile configuration
+ * @route POST /api/payments/appsnmobile/test
+ */
+static async testAppsnmobile(req, res) {
+  try {
+    const hasClientKey = !!process.env.APPSNMOBILE_CLIENT_KEY;
+    const hasSecretKey = !!process.env.APPSNMOBILE_SECRET_KEY;
+    const hasServiceId = !!process.env.APPSNMOBILE_SERVICE_ID;
+
+    const isConfigured = hasClientKey && hasSecretKey && hasServiceId;
+
+    return res.json({
+      success: true,
+      message: 'AppsNmobile configuration test',
+      configuration: {
+        clientKey: hasClientKey ? 'Configured ✓' : 'Missing ✗',
+        secretKey: hasSecretKey ? 'Configured ✓' : 'Missing ✗',
+        serviceId: hasServiceId ? 'Configured ✓' : 'Missing ✗',
+        isReady: isConfigured,
+      },
+      instructions: !isConfigured ? 
+        'Please set APPSNMOBILE_CLIENT_KEY, APPSNMOBILE_SECRET_KEY, and APPSNMOBILE_SERVICE_ID in your .env file' : 
+        'AppsNmobile is properly configured!',
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Configuration test failed',
+      error: error.message,
+    });
+  }
+}
+
+  /**
    * Paystack callback page
    * GET /api/payments/paystack/callback
    */

@@ -1385,9 +1385,13 @@ async handleVoteConfirmation(userInput, sessionData, requestData) {
         
         // Call the new USSD payment method
         const paymentResult = await PaymentService.initializeUSSDPayment(
-          vote.id,
-          sessionData.phoneNumber
-        );
+  vote.id,
+  sessionData.phoneNumber
+);
+        // const paymentResult = await PaymentService.initializeUSSDPayment(
+        //   vote.id,
+        //   sessionData.phoneNumber
+        // );
 
         console.log('✅ AppsNmobile payment initialized:', paymentResult.reference);
 
