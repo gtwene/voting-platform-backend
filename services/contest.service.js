@@ -326,64 +326,211 @@ class ContestService {
   /**
    * Get public contest details (for voting)
    */
-  static async getPublicContest(contestId) {
-    const contest = await prisma.contest.findUnique({
-      where: { id: contestId },
-      include: {
-        host: {
-          select: {
-            id: true,
-            name: true,
-            logo: true,
-            description: true,
-          },
-        },
-        categories: {
-          where: {
-            contestants: {
-              some: {},
-            },
-          },
-          include: {
-            contestants: {
-              select: {
-                id: true,
-                name: true,
-                photo: true,
-                bio: true,
-                voteCount: true,
-                order: true,
-              },
-              orderBy: { order: 'asc' },
-            },
-          },
-          orderBy: { order: 'asc' },
+  // static async getPublicContest(contestId) {
+  //   const contest = await prisma.contest.findUnique({
+  //     where: { id: contestId },
+  //     include: {
+  //       host: {
+  //         select: {
+  //           id: true,
+  //           name: true,
+  //           logo: true,
+  //           description: true,
+  //         },
+  //       },
+  //       categories: {
+  //         where: {
+  //           contestants: {
+  //             some: {},
+  //           },
+  //         },
+  //         include: {
+  //           contestants: {
+  //             select: {
+  //               id: true,
+  //               name: true,
+  //               photo: true,
+  //               bio: true,
+  //               voteCount: true,
+  //               order: true,
+  //             },
+  //             orderBy: { order: 'asc' },
+  //           },
+  //         },
+  //         orderBy: { order: 'asc' },
+  //       },
+  //     },
+  //   });
+
+  //   if (!contest) {
+  //     throw new Error('Contest not found');
+  //   }
+
+  //   if (contest.status !== CONTEST_STATUS.ACTIVE) {
+  //     throw new Error('Contest is not currently active');
+  //   }
+
+  //   if (contest.endDate && new Date(contest.endDate) < new Date()) {
+  //     throw new Error('Contest has ended');
+  //   }
+
+  //   if (!contest.showResults) {
+  //     contest.categories.forEach((category) => {
+  //       category.contestants.forEach((contestant) => {
+  //         delete contestant.voteCount;
+  //       });
+  //     });
+  //   }
+
+  //   return contest;
+  // }
+
+//   static async getPublicContest(contestId) {
+//   const contest = await prisma.contest.findUnique({
+//     where: { id: contestId },
+//     include: {
+//       host: {
+//         select: {
+//           id: true,
+//           name: true,
+//           logo: true,
+//           description: true,
+//         },
+//       },
+//       categories: {
+//         where: {
+//           contestants: {
+//             some: {},
+//           },
+//         },
+//         include: {
+//           contestants: {
+//             include: {
+//               // ✅ NEW: Include votes to calculate voteCount
+//               votes: {
+//                 where: {
+//                   status: 'COMPLETED', // Only count completed votes
+//                 },
+//                 select: {
+//                   voteCount: true, // This is the voteCount from each Vote record
+//                 },
+//               },
+//             },
+//             orderBy: { order: 'asc' },
+//           },
+//         },
+//         orderBy: { order: 'asc' },
+//       },
+//     },
+//   });
+
+//   if (!contest) {
+//     throw new Error('Contest not found');
+//   }
+
+//   if (contest.status !== CONTEST_STATUS.ACTIVE) {
+//     throw new Error('Contest is not currently active');
+//   }
+
+//   if (contest.endDate && new Date(contest.endDate) < new Date()) {
+//     throw new Error('Contest has ended');
+//   }
+
+//   // ✅ NEW: Calculate total vote counts for each contestant
+//   contest.categories = contest.categories.map(category => ({
+//     ...category,
+//     contestants: category.contestants.map(contestant => {
+//       // Sum up all voteCount from completed votes
+//       const totalVotes = contestant.votes.reduce((sum, vote) => {
+//         return sum + (vote.voteCount || 0);
+//       }, 0);
+
+//       // Return contestant without the votes array, but with calculated voteCount
+//       const { votes, ...contestantData } = contestant;
+      
+//       return {
+//         ...contestantData,
+//         voteCount: totalVotes,
+//       };
+//     }),
+//   }));
+
+//   // If results should be hidden, remove vote counts
+//   if (!contest.showResults) {
+//     contest.categories.forEach((category) => {
+//       category.contestants.forEach((contestant) => {
+//         delete contestant.voteCount;
+//       });
+//     });
+//   }
+
+//   return contest;
+// }
+
+static async getPublicContest(contestId) {
+  const contest = await prisma.contest.findUnique({
+    where: { id: contestId },
+    include: {
+      host: {
+        select: {
+          id: true,
+          name: true,
+          logo: true,
+          description: true,
         },
       },
-    });
+      categories: {
+        where: {
+          contestants: {
+            some: {},
+          },
+        },
+        include: {
+          contestants: {
+            select: {
+              id: true,
+              name: true,
+              photo: true,
+              bio: true,
+              voteCount: true,
+              order: true,
+              contestantCode: true,  
+              categoryId: true,
+              userId: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+            orderBy: { order: 'asc' },
+          },
+        },
+        orderBy: { order: 'asc' },
+      },
+    },
+  });
 
-    if (!contest) {
-      throw new Error('Contest not found');
-    }
-
-    if (contest.status !== CONTEST_STATUS.ACTIVE) {
-      throw new Error('Contest is not currently active');
-    }
-
-    if (contest.endDate && new Date(contest.endDate) < new Date()) {
-      throw new Error('Contest has ended');
-    }
-
-    if (!contest.showResults) {
-      contest.categories.forEach((category) => {
-        category.contestants.forEach((contestant) => {
-          delete contestant.voteCount;
-        });
-      });
-    }
-
-    return contest;
+  if (!contest) {
+    throw new Error('Contest not found');
   }
+
+  if (contest.status !== CONTEST_STATUS.ACTIVE) {
+    throw new Error('Contest is not currently active');
+  }
+
+  if (contest.endDate && new Date(contest.endDate) < new Date()) {
+    throw new Error('Contest has ended');
+  }
+
+  // If results should be hidden, remove vote counts
+  if (!contest.showResults) {
+    contest.categories.forEach((category) => {
+      category.contestants.forEach((contestant) => {
+        delete contestant.voteCount;
+      });
+    });
+  }
+
+  return contest;
+}
 
   /**
    * ✅ MODIFY: Update contest
