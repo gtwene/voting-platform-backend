@@ -986,6 +986,47 @@ class ArkeselService {
   /**
  * Initiate payment via AppsNmobile (NOT Arkesel payment API)
  */
+// async initiatePayment(accountNumber, amount, network, merchantReference) {
+//   try {
+//     console.log('💳 Initiating payment via AppsNmobile...');
+    
+//     // Get the payment data from cache
+//     const paymentData = cache.get(merchantReference);
+    
+//     if (!paymentData) {
+//       throw new Error('Payment data not found in cache');
+//     }
+
+//     // Create a vote record first
+//     const PaymentService = require('./payment.service');
+//     const vote = await prisma.vote.create({
+//       data: {
+//         contestantId: paymentData.contestantId,
+//         contestId: paymentData.contestId,
+//         voteCount: paymentData.voteCount,
+//         voterPhone: accountNumber,
+//         status: 'PENDING',
+//         voterName: `USSD-${accountNumber.slice(-4)}`,
+//       },
+//     });
+
+//     // Initialize payment with AppsNmobile
+//     const result = await PaymentService.initializeUSSDPayment(
+//       vote.id,
+//       accountNumber
+//     );
+
+//     console.log('✅ AppsNmobile payment initiated:', result);
+//     return result;
+//   } catch (error) {
+//     console.error('❌ Payment initiation error:', error.message);
+//     throw error;
+//   }
+// }
+
+/**
+ * Initiate payment via AppsNmobile (NOT Arkesel payment API)
+ */
 async initiatePayment(accountNumber, amount, network, merchantReference) {
   try {
     console.log('💳 Initiating payment via AppsNmobile...');
@@ -997,18 +1038,24 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
       throw new Error('Payment data not found in cache');
     }
 
-    // Create a vote record first
+    // Create a vote record first (connect to existing contest)
     const PaymentService = require('./payment.service');
     const vote = await prisma.vote.create({
       data: {
-        contestantId: paymentData.contestantId,
-        contestId: paymentData.contestId,
         voteCount: paymentData.voteCount,
         voterPhone: accountNumber,
         status: 'PENDING',
         voterName: `USSD-${accountNumber.slice(-4)}`,
+        contestant: {
+          connect: { id: paymentData.contestantId }
+        },
+        contest: {
+          connect: { id: paymentData.contestId }
+        }
       },
     });
+
+    console.log('✅ Vote created:', vote.id);
 
     // Initialize payment with AppsNmobile
     const result = await PaymentService.initializeUSSDPayment(
