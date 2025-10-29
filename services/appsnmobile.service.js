@@ -245,41 +245,78 @@ class AppsNmobileService {
    * @param {Object} callbackData - Callback payload from Orchard
    * @returns {Object} - Processed callback result
    */
-  processCallback(callbackData) {
-    try {
-      console.log('📥 Processing AppsNmobile callback:', callbackData);
+//   processCallback(callbackData) {
+//     try {
+//       console.log('📥 Processing AppsNmobile callback:', callbackData);
 
-      const {
-        trans_id,
-        trans_ref,
-        trans_status,
-        trans_desc,
-        amount,
-        customer_number,
-        nw,
-      } = callbackData;
+//       const {
+//         trans_id,
+//         trans_ref,
+//         trans_status,
+//         trans_desc,
+//         amount,
+//         customer_number,
+//         nw,
+//       } = callbackData;
 
-      // Check if payment was successful
-      // Status code "000" means success
-      const isSuccess = trans_status?.startsWith('000');
+//       // Check if payment was successful
+//       // Status code "000" means success
+//       const isSuccess = trans_status?.startsWith('000');
 
-      return {
-        success: isSuccess,
-        transactionId: trans_id,
-        transactionRef: trans_ref,
-        status: trans_status,
-        description: trans_desc,
-        amount: amount,
-        phoneNumber: customer_number,
-        network: nw,
-        rawData: callbackData,
-      };
+//       return {
+//         success: isSuccess,
+//         transactionId: trans_id,
+//         transactionRef: trans_ref,
+//         status: trans_status,
+//         description: trans_desc,
+//         amount: amount,
+//         phoneNumber: customer_number,
+//         network: nw,
+//         rawData: callbackData,
+//       };
 
-    } catch (error) {
-      console.error('❌ Callback processing error:', error);
-      throw new Error('Failed to process callback');
-    }
+//     } catch (error) {
+//       console.error('❌ Callback processing error:', error);
+//       throw new Error('Failed to process callback');
+//     }
+//   }
+
+processCallback(callbackData) {
+  try {
+    console.log('📥 Processing AppsNmobile callback:', callbackData);
+
+    const {
+      trans_id,
+      trans_ref,
+      exttrid,          // ← ADD THIS
+      trans_status,
+      trans_desc,
+      amount,
+      customer_number,
+      nw,
+    } = callbackData;
+
+    // Check if payment was successful
+    // Status code "000" means success
+    const isSuccess = trans_status?.startsWith('000');
+
+    return {
+      success: isSuccess,
+      transactionId: trans_id,
+      transactionRef: trans_ref || exttrid,  // ← USE EITHER
+      status: trans_status,
+      description: trans_desc,
+      amount: amount,
+      phoneNumber: customer_number,
+      network: nw,
+      rawData: callbackData,
+    };
+
+  } catch (error) {
+    console.error('❌ Callback processing error:', error);
+    throw new Error('Failed to process callback');
   }
+}
 
   /**
    * Send SMS via Orchard (optional feature)
