@@ -1,144 +1,283 @@
 // ============================================
 // services/analytics.service.js
-// Analytics Service - Complete
+// Analytics Service - Prisma Version (No Repositories)
 // ============================================
 
-const voteRepository = require('../repositories/vote.repository');
-const paymentRepository = require('../repositories/payment.repository');
-const contestRepository = require('../repositories/contest.repository');
+const prisma = require('../config/database');
+const { USER_ROLES, CONTEST_STATUS } = require('../config/constants');
 
 class AnalyticsService {
-  // ✅ Get global analytics (super admin)
+  /**
+   * ✅ Get global analytics (Super Admin only)
+   * Returns system-wide statistics across all contests
+   */
   async getGlobalAnalytics() {
-    const contests = await contestRepository.findAll();
-    const allPayments = await paymentRepository.findAll();
-    const allVotes = await voteRepository.findAll({ status: 'COMPLETED' });
-
-    const totalRevenue = allPayments
-      .filter(p => p.status === 'COMPLETED')
-      .reduce((sum, p) => sum + (p.amount || 0), 0);
-
-    const totalVotes = allVotes.reduce((sum, v) => sum + (v.voteCount || 0), 0);
-
-    const contestAnalytics = await Promise.all(
-      contests.map(async (contest) => {
-        const contestPayments = allPayments.filter(p => p.contestId === contest.id);
-        const contestVotes = allVotes.filter(v => v.contestId === contest.id);
-        
-        const revenue = contestPayments
-          .filter(p => p.status === 'COMPLETED')
-          .reduce((sum, p) => sum + (p.amount || 0), 0);
-        
-        const voteCount = contestVotes.reduce((sum, v) => sum + (v.voteCount || 0), 0);
-
-        const categories = contest.categories || [];
-        const contestantCount = categories.reduce((sum, cat) => {
-          return sum + (cat.contestants ? cat.contestants.length : 0);
-        }, 0);
-
-        return {
-          contest: {
-            id: contest.id,
-            title: contest.title,
-            status: contest.status,
-            host: contest.host,
+    // Get all contests with related data
+    const contests = await prisma.contest.findMany({
+      include: {
+        host: {
+          select: {
+            id: true,
+            name: true,
+            logo: true,
           },
-          revenue,
-          voteCount,
-          paymentCount: contestPayments.filter(p => p.status === 'COMPLETED').length,
-          contestantCount,
-        };
-      })
-    );
+        },
+        categories: {
+          include: {
+            contestants: true,
+          },
+        },
+      },
+    });
 
+    // Get all payments
+    const allPayments = await prisma.payment.findMany({
+      where: {
+        status: 'COMPLETED',
+      },
+      include: {
+        contest: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+    });
+
+    // Get all votes
+    const allVotes = await prisma.vote.findMany({
+      where: {
+        status: 'COMPLETED',
+      },
+    });
+
+    // Calculate total revenue
+    const totalRevenue = allPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+
+    // Calculate total votes
+    const totalVotes = allVotes.reduce((sum, v) => sum + (v.voteCount || 1), 0);
+
+    // Build contest analytics
+    const contestAnalytics = contests.map((contest) => {
+      // Filter payments for this contest
+      const contestPayments = allPayments.filter(p => p.contestId === contest.id);
+      const contestVotes = allVotes.filter(v => v.contestId === contest.id);
+      
+      // Calculate revenue for this contest
+      const revenue = contestPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+      
+      // Calculate vote count for this contest
+      const voteCount = contestVotes.reduce((sum, v) => sum + (v.voteCount || 1), 0);
+
+      // Count categories and contestants
+      const categoryCount = contest.categories.length;
+      const contestantCount = contest.categories.reduce((sum, cat) => {
+        return sum + (cat.contestants ? cat.contestants.length : 0);
+      }, 0);
+
+      return {
+        contest: {
+          id: contest.id,
+          title: contest.title,
+          status: contest.status,
+          host: contest.host,
+        },
+        revenue,
+        voteCount,
+        paymentCount: contestPayments.length,
+        contestantCount,
+        categoryCount,
+      };
+    });
+
+    // Get recent payments (last 10)
     const recentPayments = allPayments
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      .slice(0, 10)
-      .map(payment => ({
-        ...payment,
-        contest: contests.find(c => c.id === payment.contestId),
-      }));
-
-    const recentVotes = allVotes
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 10);
 
-    const enhancedRecentVotes = await Promise.all(
-      recentVotes.map(async (vote) => {
-        const contest = contests.find(c => c.id === vote.contestId);
-        return {
-          ...vote,
-          contest: contest ? { title: contest.title } : null,
-          contestant: vote.contestant || null,
-        };
-      })
-    );
+    // Get recent votes (last 10)
+    const recentVotes = await prisma.vote.findMany({
+      where: {
+        status: 'COMPLETED',
+      },
+      include: {
+        contestant: {
+          select: {
+            id: true,
+            name: true,
+            photo: true,
+          },
+        },
+        contest: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      take: 10,
+    });
 
     return {
       summary: {
         totalContests: contests.length,
-        activeContests: contests.filter(c => c.status === 'ACTIVE').length,
+        activeContests: contests.filter(c => c.status === CONTEST_STATUS.ACTIVE).length,
         totalRevenue,
         totalVotes,
-        totalPayments: allPayments.filter(p => p.status === 'COMPLETED').length,
+        totalPayments: allPayments.length,
       },
       contestAnalytics: contestAnalytics.sort((a, b) => b.revenue - a.revenue),
       recentActivity: {
         payments: recentPayments,
-        votes: enhancedRecentVotes,
+        votes: recentVotes,
       },
     };
   }
 
-  // ✅ Get contest analytics (company user)
-  async getContestAnalytics(contestId, userId) {
-    // Verify ownership
-    await contestRepository.verifyOwnership(contestId, userId);
+  /**
+   * ✅ Get contest analytics (Company Admin)
+   * Returns detailed analytics for a specific contest
+   */
+  async getContestAnalytics(contestId, userId, userRole = null) {
+    // Verify access
+    if (userRole !== USER_ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findFirst({
+        where: {
+          id: contestId,
+          userId,
+        },
+      });
 
-    const contest = await contestRepository.findById(contestId);
+      if (!contest) {
+        throw new Error('Contest not found or you do not have access');
+      }
+    }
+
+    // Get contest details
+    const contest = await prisma.contest.findUnique({
+      where: { id: contestId },
+      include: {
+        host: true,
+        categories: {
+          include: {
+            contestants: true,
+          },
+        },
+      },
+    });
     
     if (!contest) {
       throw new Error('Contest not found');
     }
 
-    // Get all votes
-    const votes = await voteRepository.findByContest(contestId);
+    // Get all votes for this contest
+    const votes = await prisma.vote.findMany({
+      where: { 
+        contestId,
+        status: 'COMPLETED',
+      },
+    });
+
     const totalVotes = votes.reduce((sum, vote) => sum + (vote.voteCount || 1), 0);
 
     // Get unique voters
-    const uniqueVoters = await voteRepository.countUnique({ contestId });
+    const uniqueVoters = new Set();
+    votes.forEach(vote => {
+      const voterId = vote.userId || vote.voterEmail || vote.voterPhone;
+      if (voterId) uniqueVoters.add(voterId);
+    });
 
-    // Get all payments
-    const payments = await paymentRepository.findByContest(contestId);
+    // Get all payments for this contest
+    const payments = await prisma.payment.findMany({
+      where: { contestId },
+    });
+
     const completedPayments = payments.filter((p) => p.status === 'COMPLETED');
     const totalRevenue = completedPayments.reduce((sum, p) => sum + p.amount, 0);
 
     // Get results by contestant
-    const results = await voteRepository.getContestResults(contestId);
+    const results = await prisma.contestant.findMany({
+      where: {
+        category: {
+          contestId,
+        },
+      },
+      include: {
+        category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: {
+        voteCount: 'desc',
+      },
+    });
 
     return {
       contest,
       totalVotes,
-      uniqueVoters,
+      uniqueVoters: uniqueVoters.size,
       totalPayments: payments.length,
       completedPayments: completedPayments.length,
       totalRevenue: totalRevenue.toFixed(2),
-      averageVotesPerVoter: uniqueVoters > 0 ? (totalVotes / uniqueVoters).toFixed(2) : 0,
+      averageVotesPerVoter: uniqueVoters.size > 0 ? (totalVotes / uniqueVoters.size).toFixed(2) : 0,
       results,
     };
   }
 
-  // ✅ Get daily analytics
-  async getDailyAnalytics(contestId, date, userId) {
-    // Verify ownership
-    await contestRepository.verifyOwnership(contestId, userId);
+  /**
+   * ✅ Get daily analytics
+   * Returns vote and payment analytics for a specific date
+   */
+  async getDailyAnalytics(contestId, date, userId, userRole = null) {
+    // Verify access
+    if (userRole !== USER_ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findFirst({
+        where: {
+          id: contestId,
+          userId,
+        },
+      });
+
+      if (!contest) {
+        throw new Error('Contest not found or you do not have access');
+      }
+    }
 
     const targetDate = date ? new Date(date) : new Date();
+    const startOfDay = new Date(targetDate.setHours(0, 0, 0, 0));
+    const endOfDay = new Date(targetDate.setHours(23, 59, 59, 999));
 
-    const votes = await voteRepository.getDailyVotes(contestId, targetDate);
-    const payments = await paymentRepository.getPaymentsByDate(contestId, targetDate);
+    // Get votes for the day
+    const votes = await prisma.vote.findMany({
+      where: {
+        contestId,
+        createdAt: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+      },
+    });
 
     const totalVotes = votes.reduce((sum, vote) => sum + (vote.voteCount || 1), 0);
+
+    // Get payments for the day
+    const payments = await prisma.payment.findMany({
+      where: {
+        contestId,
+        createdAt: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+      },
+    });
+
     const completedPayments = payments.filter((p) => p.status === 'COMPLETED');
     const totalRevenue = completedPayments.reduce((sum, p) => sum + p.amount, 0);
 
@@ -153,12 +292,28 @@ class AnalyticsService {
     };
   }
 
-  // ✅ Get payment analytics
-  async getPaymentAnalytics(contestId, userId) {
-    // Verify ownership
-    await contestRepository.verifyOwnership(contestId, userId);
+  /**
+   * ✅ Get payment analytics
+   * Returns payment statistics grouped by method and status
+   */
+  async getPaymentAnalytics(contestId, userId, userRole = null) {
+    // Verify access
+    if (userRole !== USER_ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findFirst({
+        where: {
+          id: contestId,
+          userId,
+        },
+      });
 
-    const payments = await paymentRepository.findByContest(contestId);
+      if (!contest) {
+        throw new Error('Contest not found or you do not have access');
+      }
+    }
+
+    const payments = await prisma.payment.findMany({
+      where: { contestId },
+    });
 
     const byMethod = {};
     const byStatus = {};
@@ -192,28 +347,92 @@ class AnalyticsService {
     };
   }
 
-  // ✅ NEW: Get voter history for a contest
-  async getVoterHistory(contestId, userId) {
-    // Verify ownership
-    await contestRepository.verifyOwnership(contestId, userId);
+  /**
+   * ✅ Get voter history for a contest
+   * Returns all votes with voter details
+   */
+  async getVoterHistory(contestId, userId, userRole = null) {
+    // Verify access
+    if (userRole !== USER_ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findFirst({
+        where: {
+          id: contestId,
+          userId,
+        },
+      });
+
+      if (!contest) {
+        throw new Error('Contest not found or you do not have access');
+      }
+    }
 
     // Get all votes for this contest with user and contestant details
-    const votes = await voteRepository.findByContest(contestId);
+    const votes = await prisma.vote.findMany({
+      where: { contestId },
+      include: {
+        contestant: {
+          select: {
+            id: true,
+            name: true,
+            photo: true,
+            contestantCode: true,
+          },
+        },
+        category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
 
-    // Sort by most recent first
-    const sortedVotes = votes.sort((a, b) => 
-      new Date(b.createdAt) - new Date(a.createdAt)
-    );
-
-    return sortedVotes;
+    return votes;
   }
 
-  // ✅ Get voter statistics
-  async getVoterStatistics(contestId, userId) {
-    // Verify ownership
-    await contestRepository.verifyOwnership(contestId, userId);
+  /**
+   * ✅ Get voter statistics
+   * Returns aggregated voter statistics
+   */
+  async getVoterStatistics(contestId, userId, userRole = null) {
+    // Verify access
+    if (userRole !== USER_ROLES.SUPER_ADMIN) {
+      const contest = await prisma.contest.findFirst({
+        where: {
+          id: contestId,
+          userId,
+        },
+      });
 
-    const votes = await voteRepository.findByContest(contestId);
+      if (!contest) {
+        throw new Error('Contest not found or you do not have access');
+      }
+    }
+
+    const votes = await prisma.vote.findMany({
+      where: { contestId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
 
     const uniqueVoters = new Set();
     const voterStats = {};

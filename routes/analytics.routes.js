@@ -1,23 +1,56 @@
 // ============================================
-// routes/company/analytics.routes.js
-// Analytics Routes for Company Users
+// routes/analytics.routes.js
+// Analytics Routes
 // ============================================
 
 const express = require('express');
 const router = express.Router();
-const analyticsController = require('../../controllers/analytics.controller');
-const { authMiddleware } = require('../../middleware/auth.middleware');
-const { checkRole } = require('../../middleware/rbac.middleware');
+const AnalyticsController = require('../controllers/analytics.controller');
+const { protect } = require('../middlewares/auth.middlewares'); // ✅ Fixed path
+const { isCompanyAdmin, isSuperAdmin } = require('../middlewares/role.middleware'); // ✅ Fixed path
 
-// All routes require authentication
-router.use(authMiddleware);
-router.use(checkRole(['COMPANY_ADMIN', 'ADMINISTRATOR']));
+// ✅ Global analytics - Super Admin only
+router.get(
+  '/global',
+  protect,
+  isSuperAdmin,
+  AnalyticsController.getGlobalAnalytics
+);
 
-// Contest analytics routes
-router.get('/contests/:contestId/analytics', analyticsController.getContestAnalytics);
-router.get('/contests/:contestId/analytics/daily', analyticsController.getDailyAnalytics);
-router.get('/contests/:contestId/analytics/payments', analyticsController.getPaymentAnalytics);
-router.get('/contests/:contestId/voters', analyticsController.getVoterHistory);
-router.get('/contests/:contestId/voters/statistics', analyticsController.getVoterStatistics);
+// ✅ Contest analytics - Company Admin and above
+router.get(
+  '/contests/:contestId/analytics',
+  protect,
+  isCompanyAdmin,
+  AnalyticsController.getContestAnalytics
+);
+
+router.get(
+  '/contests/:contestId/analytics/daily',
+  protect,
+  isCompanyAdmin,
+  AnalyticsController.getDailyAnalytics
+);
+
+router.get(
+  '/contests/:contestId/analytics/payments',
+  protect,
+  isCompanyAdmin,
+  AnalyticsController.getPaymentAnalytics
+);
+
+router.get(
+  '/contests/:contestId/voters',
+  protect,
+  isCompanyAdmin,
+  AnalyticsController.getVoterHistory
+);
+
+router.get(
+  '/contests/:contestId/voters/statistics',
+  protect,
+  isCompanyAdmin,
+  AnalyticsController.getVoterStatistics
+);
 
 module.exports = router;
