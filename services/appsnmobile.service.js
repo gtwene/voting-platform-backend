@@ -1,6 +1,6 @@
 const axios = require('axios');
 const crypto = require('crypto');
-const HttpsProxyAgent = require('https-proxy-agent'); // ← ADD THIS LINE
+const { HttpsProxyAgent } = require('https-proxy-agent');
 
 /**
  * AppsNmobile Orchard API Service
