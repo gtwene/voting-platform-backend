@@ -653,72 +653,151 @@ class ArkeselService {
   /**
    * Handle code amount entry and initiate payment
    */
-  handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-    if (userData === '0') {
-      // Cancel - back to main menu
-      return this.handleNewSession(sessionID, msisdn, userID, network);
-    }
+  /**
+ * Handle code amount entry and initiate payment
+ */
+async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+  if (userData === '0') {
+    // Cancel - back to main menu
+    return this.handleNewSession(sessionID, msisdn, userID, network);
+  }
 
-    const voteCount = parseInt(userData);
+  const voteCount = parseInt(userData);
 
-    if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-      const message = `Invalid number of votes.\n` +
-        `Please enter 1-100.\n\n` +
-        `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
-        `0. Cancel`;
-
-      return {
-        userID,
-        sessionID,
-        message,
-        continueSession: true,
-        msisdn
-      };
-    }
-
-    const amount = lastResponse.votePrice * voteCount;
-
-    // Store vote details for payment processing
-    const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    
-    cache.put(uniqueRef, {
-      msisdn,
-      amount,
-      network,
-      contestId: lastResponse.contestId,
-      contestTitle: lastResponse.contestTitle,
-      categoryId: lastResponse.categoryId,
-      categoryName: lastResponse.categoryName,
-      contestantId: lastResponse.contestantId,
-      contestantName: lastResponse.contestantName,
-      contestantCode: lastResponse.contestantCode,
-      voteCount,
-      sessionID,
-      method: 'code-entry', // Track that this was via code entry
-    }, 600000);
-
-    // Initiate payment
-    this.initiatePayment(msisdn, amount, network, uniqueRef).catch(err => {
-      console.error('Payment initiation error:', err);
-    });
-
-    const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
-      `Voting for: ${lastResponse.contestantName}\n` +
-      `Contest: ${lastResponse.contestTitle}\n` +
-      `Category: ${lastResponse.categoryName}\n` +
-      `Votes: ${voteCount}\n` +
-      `Total: GHS ${amount.toFixed(2)}\n\n` +
-      `Approve on your phone.\n` +
-      `Ref: ${uniqueRef.substring(0, 12)}...`;
+  if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
+    const message = `Invalid number of votes.\n` +
+      `Please enter 1-100.\n\n` +
+      `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
+      `0. Cancel`;
 
     return {
       userID,
       sessionID,
       message,
-      continueSession: false,
+      continueSession: true,
       msisdn
     };
   }
+
+  const amount = lastResponse.votePrice * voteCount;
+
+  // Store vote details for payment processing
+  const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  
+  cache.put(uniqueRef, {
+    msisdn,
+    amount,
+    network,
+    contestId: lastResponse.contestId,
+    contestTitle: lastResponse.contestTitle,
+    categoryId: lastResponse.categoryId,
+    categoryName: lastResponse.categoryName,
+    contestantId: lastResponse.contestantId,
+    contestantName: lastResponse.contestantName,
+    contestantCode: lastResponse.contestantCode,
+    voteCount,
+    sessionID,
+    method: 'code-entry',
+  }, 600000);
+
+  const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
+    `Voting for: ${lastResponse.contestantName}\n` +
+    `Contest: ${lastResponse.contestTitle}\n` +
+    `Category: ${lastResponse.categoryName}\n` +
+    `Votes: ${voteCount}\n` +
+    `Total: GHS ${amount.toFixed(2)}\n\n` +
+    `Approve on your phone.\n` +
+    `Ref: ${uniqueRef.substring(0, 12)}...`;
+
+  // ✨ Initiate payment after a short delay (fire and forget)
+  (async () => {
+    try {
+      // Wait 1.5-2 seconds to let user see the message
+      await new Promise(resolve => setTimeout(resolve, 1500)); // or 2000 for 2 seconds
+      
+      console.log('💳 Initiating payment after delay...');
+      await this.initiatePayment(msisdn, amount, network, uniqueRef);
+      console.log('✅ Payment initiated');
+    } catch (err) {
+      console.error('Payment initiation error:', err);
+    }
+  })();
+
+  // Return immediately to show message and end session
+  return {
+    userID,
+    sessionID,
+    message,
+    continueSession: false,
+    msisdn
+  };
+}
+  // handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+  //   if (userData === '0') {
+  //     // Cancel - back to main menu
+  //     return this.handleNewSession(sessionID, msisdn, userID, network);
+  //   }
+
+  //   const voteCount = parseInt(userData);
+
+  //   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
+  //     const message = `Invalid number of votes.\n` +
+  //       `Please enter 1-100.\n\n` +
+  //       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
+  //       `0. Cancel`;
+
+  //     return {
+  //       userID,
+  //       sessionID,
+  //       message,
+  //       continueSession: true,
+  //       msisdn
+  //     };
+  //   }
+
+  //   const amount = lastResponse.votePrice * voteCount;
+
+  //   // Store vote details for payment processing
+  //   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+    
+  //   cache.put(uniqueRef, {
+  //     msisdn,
+  //     amount,
+  //     network,
+  //     contestId: lastResponse.contestId,
+  //     contestTitle: lastResponse.contestTitle,
+  //     categoryId: lastResponse.categoryId,
+  //     categoryName: lastResponse.categoryName,
+  //     contestantId: lastResponse.contestantId,
+  //     contestantName: lastResponse.contestantName,
+  //     contestantCode: lastResponse.contestantCode,
+  //     voteCount,
+  //     sessionID,
+  //     method: 'code-entry', // Track that this was via code entry
+  //   }, 600000);
+
+  //   // Initiate payment
+  //   this.initiatePayment(msisdn, amount, network, uniqueRef).catch(err => {
+  //     console.error('Payment initiation error:', err);
+  //   });
+
+  //   const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
+  //     `Voting for: ${lastResponse.contestantName}\n` +
+  //     `Contest: ${lastResponse.contestTitle}\n` +
+  //     `Category: ${lastResponse.categoryName}\n` +
+  //     `Votes: ${voteCount}\n` +
+  //     `Total: GHS ${amount.toFixed(2)}\n\n` +
+  //     `Approve on your phone.\n` +
+  //     `Ref: ${uniqueRef.substring(0, 12)}...`;
+
+  //   return {
+  //     userID,
+  //     sessionID,
+  //     message,
+  //     continueSession: false,
+  //     msisdn
+  //   };
+  // }
 
   /**
    * Handle contest selection
