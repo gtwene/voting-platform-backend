@@ -1,5 +1,6 @@
 const axios = require('axios');
 const crypto = require('crypto');
+const HttpsProxyAgent = require('https-proxy-agent'); // ← ADD THIS LINE
 
 /**
  * AppsNmobile Orchard API Service
@@ -14,6 +15,16 @@ class AppsNmobileService {
     this.serviceId = process.env.APPSNMOBILE_SERVICE_ID;
     this.baseUrl = process.env.APPSNMOBILE_BASE_URL || 'https://orchard-api.anmgw.com';
     this.callbackUrl = process.env.APPSNMOBILE_CALLBACK_URL || 'https://eballotbox-c142e23c6a80.herokuapp.com/api/payments/appsnmobile/callback';
+    
+    // ✨ ADD THESE LINES: Setup proxy for static IP
+    this.proxyUrl = process.env.QUOTAGUARDSTATIC_URL;
+    if (this.proxyUrl) {
+      this.httpsAgent = new HttpsProxyAgent(this.proxyUrl);
+      console.log('✅ Using QuotaGuard Static proxy for AppsNmobile requests');
+      console.log('📍 Static IP: 34.226.234.116');
+    } else {
+      console.warn('⚠️ No proxy configured - requests will use dynamic IP');
+    }
     
     // Validate required credentials
     if (!this.clientKey || !this.secretKey || !this.serviceId) {
@@ -132,17 +143,26 @@ class AppsNmobileService {
       // Generate signature
       const signature = this.generateSignature(payload);
 
+      // ✨ UPDATED: Configure axios with proxy support
+      const axiosConfig = {
+        headers: {
+          'Authorization': `${this.clientKey}:${signature}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: 30000, // 30 second timeout
+      };
+
+      // Use proxy if available
+      if (this.httpsAgent) {
+        axiosConfig.httpsAgent = this.httpsAgent;
+        console.log('🔒 Using static IP proxy for this request');
+      }
+
       // Make API request
       const response = await axios.post(
         `${this.baseUrl}/sendRequest`,
         payload,
-        {
-          headers: {
-            'Authorization': `${this.clientKey}:${signature}`,
-            'Content-Type': 'application/json',
-          },
-          timeout: 30000, // 30 second timeout
-        }
+        axiosConfig
       );
 
       console.log('✅ Payment initiated successfully');
@@ -205,17 +225,25 @@ class AppsNmobileService {
       // Generate signature
       const signature = this.generateSignature(payload);
 
+      // ✨ UPDATED: Configure axios with proxy support
+      const axiosConfig = {
+        headers: {
+          'Authorization': `${this.clientKey}:${signature}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: 15000, // 15 second timeout
+      };
+
+      // Use proxy if available
+      if (this.httpsAgent) {
+        axiosConfig.httpsAgent = this.httpsAgent;
+      }
+
       // Make API request
       const response = await axios.post(
         `${this.baseUrl}/sendRequest`,
         payload,
-        {
-          headers: {
-            'Authorization': `${this.clientKey}:${signature}`,
-            'Content-Type': 'application/json',
-          },
-          timeout: 15000, // 15 second timeout
-        }
+        axiosConfig
       );
 
       console.log('Transaction status response:', response.data);
@@ -245,78 +273,42 @@ class AppsNmobileService {
    * @param {Object} callbackData - Callback payload from Orchard
    * @returns {Object} - Processed callback result
    */
-//   processCallback(callbackData) {
-//     try {
-//       console.log('📥 Processing AppsNmobile callback:', callbackData);
+  processCallback(callbackData) {
+    try {
+      console.log('📥 Processing AppsNmobile callback:', callbackData);
 
-//       const {
-//         trans_id,
-//         trans_ref,
-//         trans_status,
-//         trans_desc,
-//         amount,
-//         customer_number,
-//         nw,
-//       } = callbackData;
+      const {
+        trans_id,
+        trans_ref,
+        exttrid,
+        trans_status,
+        trans_desc,
+        amount,
+        customer_number,
+        nw,
+      } = callbackData;
 
-//       // Check if payment was successful
-//       // Status code "000" means success
-//       const isSuccess = trans_status?.startsWith('000');
+      // Check if payment was successful
+      // Status code "000" means success
+      const isSuccess = trans_status?.startsWith('000');
 
-//       return {
-//         success: isSuccess,
-//         transactionId: trans_id,
-//         transactionRef: trans_ref,
-//         status: trans_status,
-//         description: trans_desc,
-//         amount: amount,
-//         phoneNumber: customer_number,
-//         network: nw,
-//         rawData: callbackData,
-//       };
+      return {
+        success: isSuccess,
+        transactionId: trans_id,
+        transactionRef: trans_ref || exttrid,
+        status: trans_status,
+        description: trans_desc,
+        amount: amount,
+        phoneNumber: customer_number,
+        network: nw,
+        rawData: callbackData,
+      };
 
-//     } catch (error) {
-//       console.error('❌ Callback processing error:', error);
-//       throw new Error('Failed to process callback');
-//     }
-//   }
-
-processCallback(callbackData) {
-  try {
-    console.log('📥 Processing AppsNmobile callback:', callbackData);
-
-    const {
-      trans_id,
-      trans_ref,
-      exttrid,          // ← ADD THIS
-      trans_status,
-      trans_desc,
-      amount,
-      customer_number,
-      nw,
-    } = callbackData;
-
-    // Check if payment was successful
-    // Status code "000" means success
-    const isSuccess = trans_status?.startsWith('000');
-
-    return {
-      success: isSuccess,
-      transactionId: trans_id,
-      transactionRef: trans_ref || exttrid,  // ← USE EITHER
-      status: trans_status,
-      description: trans_desc,
-      amount: amount,
-      phoneNumber: customer_number,
-      network: nw,
-      rawData: callbackData,
-    };
-
-  } catch (error) {
-    console.error('❌ Callback processing error:', error);
-    throw new Error('Failed to process callback');
+    } catch (error) {
+      console.error('❌ Callback processing error:', error);
+      throw new Error('Failed to process callback');
+    }
   }
-}
 
   /**
    * Send SMS via Orchard (optional feature)
@@ -342,17 +334,25 @@ processCallback(callbackData) {
       // Generate signature
       const signature = this.generateSignature(payload);
 
+      // ✨ UPDATED: Configure axios with proxy support
+      const axiosConfig = {
+        headers: {
+          'Authorization': `${this.clientKey}:${signature}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: 15000,
+      };
+
+      // Use proxy if available
+      if (this.httpsAgent) {
+        axiosConfig.httpsAgent = this.httpsAgent;
+      }
+
       // Make API request
       const response = await axios.post(
         `${this.baseUrl}/sendRequest`,
         payload,
-        {
-          headers: {
-            'Authorization': `${this.clientKey}:${signature}`,
-            'Content-Type': 'application/json',
-          },
-          timeout: 15000,
-        }
+        axiosConfig
       );
 
       console.log('✅ SMS sent successfully:', response.data);
@@ -378,16 +378,24 @@ processCallback(callbackData) {
 
       const signature = this.generateSignature(payload);
 
+      // ✨ UPDATED: Configure axios with proxy support
+      const axiosConfig = {
+        headers: {
+          'Authorization': `${this.clientKey}:${signature}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: 15000,
+      };
+
+      // Use proxy if available
+      if (this.httpsAgent) {
+        axiosConfig.httpsAgent = this.httpsAgent;
+      }
+
       const response = await axios.post(
         `${this.baseUrl}/sendRequest`,
         payload,
-        {
-          headers: {
-            'Authorization': `${this.clientKey}:${signature}`,
-            'Content-Type': 'application/json',
-          },
-          timeout: 15000,
-        }
+        axiosConfig
       );
 
       return response.data;
