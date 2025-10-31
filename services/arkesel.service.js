@@ -713,7 +713,7 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
   (async () => {
     try {
       // Wait 1.5-2 seconds to let user see the message
-      await new Promise(resolve => setTimeout(resolve, 1500)); // or 2000 for 2 seconds
+      await new Promise(resolve => setTimeout(resolve, 2500)); // or 2000 for 2 seconds
       
       console.log('💳 Initiating payment after delay...');
       await this.initiatePayment(msisdn, amount, network, uniqueRef);
