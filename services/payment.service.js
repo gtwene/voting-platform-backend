@@ -1056,8 +1056,8 @@ class PaymentService {
 
 
 /**
- * Initialize USSD Mobile Money payment via Paystack
- * Sends direct mobile money prompt to user's phone
+ * Initialize Paystack payment for USSD with SMS link
+ * Sends payment link via SMS since USSD can't handle checkout pages
  * @param {String} voteId - Vote ID
  * @param {String} phoneNumber - Customer phone
  * @returns {Object} - Payment initialization data
@@ -1089,11 +1089,11 @@ static async initializePaystackMobileMoneyCharge(voteId, phoneNumber) {
     ? phoneNumber 
     : `233${phoneNumber.replace(/^0/, '')}`;
 
-  // Calculate amount (in kobo for Paystack - multiply by 100)
-  const amount = vote.contest.votePrice * vote.voteCount * 100;
-
   // Generate email from phone
   const email = `${formattedPhone}@eballotbox.voting`;
+
+  // Calculate amount (in kobo for Paystack)
+  const amount = vote.contest.votePrice * vote.voteCount * 100;
 
   // Generate unique reference
   const reference = `USSD-${Date.now()}-${voteId.substring(0, 8)}`;
@@ -1118,16 +1118,17 @@ static async initializePaystackMobileMoneyCharge(voteId, phoneNumber) {
   });
 
   try {
-    console.log('💳 Initializing Paystack mobile money payment...');
+    console.log('💳 Initializing Paystack payment with SMS link...');
 
-    // ✨ Step 1: Initialize transaction with mobile_money channel ONLY
-    const initResponse = await axios.post(
+    // Initialize transaction with mobile_money channel only
+    const response = await axios.post(
       'https://api.paystack.co/transaction/initialize',
       {
         email: email,
         amount: amount,
         reference: reference,
-        channels: ['mobile_money'], // ✅ Only mobile money, no card
+        channels: ['mobile_money'], // Only mobile money
+        callback_url: config.paystack.callbackUrl,
         metadata: {
           voteId,
           paymentId: payment.id,
@@ -1145,35 +1146,26 @@ static async initializePaystackMobileMoneyCharge(voteId, phoneNumber) {
       }
     );
 
-    console.log('✅ Transaction initialized:', initResponse.data.data);
+    const authUrl = response.data.data.authorization_url;
+    const accessCode = response.data.data.access_code;
 
-    const accessCode = initResponse.data.data.access_code;
-    const authUrl = initResponse.data.data.authorization_url;
+    console.log('✅ Paystack transaction initialized');
 
-    // ✨ Step 2: Submit phone number for mobile money
-    const submitResponse = await axios.post(
-      'https://api.paystack.co/charge/submit_phone',
-      {
-        phone: formattedPhone,
-        access_code: accessCode,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${config.paystack.secretKey}`,
-          'Content-Type': 'application/json',
-        },
-      }
-    );
-
-    console.log('✅ Phone submitted:', submitResponse.data);
-
-    // Send SMS notification
+    // Send SMS with payment link
     try {
-      const message = `Payment prompt sent for ${vote.voteCount} vote(s) for ${vote.contestant.name}.\n\nAmount: GHS ${payment.amount}\nReference: ${reference}\n\n${submitResponse.data.data?.display_text || 'Check your phone to approve payment.'}\n\neBallot Box`;
+      const message = 
+        `🗳️ eBallot Vote Payment\n\n` +
+        `Vote: ${vote.contestant.name}\n` +
+        `Contest: ${vote.contest.title}\n` +
+        `Amount: GHS ${payment.amount}\n\n` +
+        `Complete payment:\n${authUrl}\n\n` +
+        `Ref: ${reference.substring(0, 20)}`;
+      
       await smsService.sendSMS(formattedPhone, message);
-      console.log(`Payment SMS sent to ${formattedPhone}`);
+      console.log(`✅ Payment link SMS sent to ${formattedPhone}`);
     } catch (smsError) {
-      console.error('Failed to send SMS:', smsError.message);
+      console.error('❌ Failed to send SMS:', smsError.message);
+      // Don't fail the payment if SMS fails
     }
 
     return {
@@ -1181,8 +1173,8 @@ static async initializePaystackMobileMoneyCharge(voteId, phoneNumber) {
       reference,
       authorizationUrl: authUrl,
       accessCode: accessCode,
-      message: submitResponse.data.data?.display_text || 'Check your phone for payment prompt',
-      status: submitResponse.data.data?.status || 'pending',
+      message: 'Payment link sent via SMS',
+      success: true,
     };
   } catch (error) {
     // Update payment status to failed
@@ -1191,10 +1183,10 @@ static async initializePaystackMobileMoneyCharge(voteId, phoneNumber) {
       data: { status: PAYMENT_STATUS.FAILED },
     });
 
-    console.error('❌ Paystack mobile money error:', error.response?.data || error.message);
+    console.error('❌ Paystack initialization error:', error.response?.data || error.message);
 
     throw new Error(
-      error.response?.data?.message || 'Failed to initialize mobile money payment'
+      error.response?.data?.message || 'Failed to initialize payment'
     );
   }
 }
