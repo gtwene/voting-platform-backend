@@ -1030,39 +1030,11 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
   /**
    * Initiate Arkesel payment
    */
-  // async initiatePayment(accountNumber, amount, network, merchantReference) {
-  //   try {
-  //     const paymentRequest = {
-  //       account_number: this.formatPhoneNumber(accountNumber),
-  //       merchant_reference: merchantReference,
-  //       channel: "mobile-money",
-  //       provider: network.toLowerCase(),
-  //       transaction_type: "debit",
-  //       amount: amount,
-  //       purpose: "voting payment",
-  //       service_name: "eBallot Voting",
-  //       currency: "GHS",
-  //     };
 
-  //     const response = await axios({
-  //       method: 'post',
-  //       url: `${this.paymentBaseUrl}/payment/charge/initiate`,
-  //       data: paymentRequest,
-  //       headers: {
-  //         'api-key': this.apiKey,
-  //         'Content-Type': 'application/json',
-  //       }
-  //     });
-
-  //     console.log('✅ Payment initiated:', response.data);
-  //     return response.data;
-  //   } catch (error) {
-  //     console.error('❌ Payment initiation error:', error.response?.data || error.message);
-  //     throw error;
-  //   }
-  // }
-
-  /**
+/**
+ * Initiate payment via AppsNmobile (NOT Arkesel payment API)
+ */
+/**
  * Initiate payment via AppsNmobile (NOT Arkesel payment API)
  */
 // async initiatePayment(accountNumber, amount, network, merchantReference) {
@@ -1076,18 +1048,27 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 //       throw new Error('Payment data not found in cache');
 //     }
 
-//     // Create a vote record first
+//     // Create a vote record first (connect to existing contest, contestant, and category)
 //     const PaymentService = require('./payment.service');
 //     const vote = await prisma.vote.create({
 //       data: {
-//         contestantId: paymentData.contestantId,
-//         contestId: paymentData.contestId,
 //         voteCount: paymentData.voteCount,
 //         voterPhone: accountNumber,
 //         status: 'PENDING',
 //         voterName: `USSD-${accountNumber.slice(-4)}`,
+//         contestant: {
+//           connect: { id: paymentData.contestantId }
+//         },
+//         contest: {
+//           connect: { id: paymentData.contestId }
+//         },
+//         category: {
+//           connect: { id: paymentData.categoryId }
+//         }
 //       },
 //     });
+
+//     console.log('✅ Vote created:', vote.id);
 
 //     // Initialize payment with AppsNmobile
 //     const result = await PaymentService.initializeUSSDPayment(
@@ -1103,16 +1084,8 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 //   }
 // }
 
-/**
- * Initiate payment via AppsNmobile (NOT Arkesel payment API)
- */
-/**
- * Initiate payment via AppsNmobile (NOT Arkesel payment API)
- */
 async initiatePayment(accountNumber, amount, network, merchantReference) {
   try {
-    console.log('💳 Initiating payment via AppsNmobile...');
-    
     // Get the payment data from cache
     const paymentData = cache.get(merchantReference);
     
@@ -1120,7 +1093,7 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
       throw new Error('Payment data not found in cache');
     }
 
-    // Create a vote record first (connect to existing contest, contestant, and category)
+    // Create a vote record first
     const PaymentService = require('./payment.service');
     const vote = await prisma.vote.create({
       data: {
@@ -1142,14 +1115,24 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
 
     console.log('✅ Vote created:', vote.id);
 
-    // Initialize payment with AppsNmobile
-    const result = await PaymentService.initializeUSSDPayment(
-      vote.id,
-      accountNumber
-    );
-
-    console.log('✅ AppsNmobile payment initiated:', result);
-    return result;
+    // ✨ SMART ROUTING: Use Paystack for MTN, AppsNmobile for others
+    if (network === 'MTN') {
+      console.log('💳 Initiating payment via Paystack (MTN)...');
+      const result = await PaymentService.initializePaystackPayment(
+        vote.id,
+        accountNumber
+      );
+      console.log('✅ Paystack payment initiated:', result);
+      return result;
+    } else {
+      console.log('💳 Initiating payment via AppsNmobile (VOD/AIR)...');
+      const result = await PaymentService.initializeUSSDPayment(
+        vote.id,
+        accountNumber
+      );
+      console.log('✅ AppsNmobile payment initiated:', result);
+      return result;
+    }
   } catch (error) {
     console.error('❌ Payment initiation error:', error.message);
     throw error;
