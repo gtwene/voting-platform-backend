@@ -109,101 +109,218 @@ class AppsNmobileService {
    * @param {Object} paymentData - Payment details
    * @returns {Object} - Payment initiation response
    */
+  // async initiatePayment(paymentData) {
+  //   const {
+  //     phoneNumber,
+  //     amount,
+  //     reference,
+  //     description = 'eBallot Voting',
+  //   } = paymentData;
+
+  //   try {
+  //     console.log('💳 Initiating AppsNmobile payment...');
+      
+  //     // Format phone number and detect network
+  //     const formattedPhone = this.formatPhoneNumber(phoneNumber);
+  //     const network = this.detectNetwork(phoneNumber);
+      
+  //     console.log(`📱 Phone: ${formattedPhone}, Network: ${network}`);
+
+  //     // Prepare request payload
+  //     const payload = {
+  //       customer_number: formattedPhone,
+  //       amount: parseFloat(amount).toFixed(2),
+  //       exttrid: reference,
+  //       reference: description.substring(0, 10), // Max 10 chars for USSD prompt
+  //       nw: network,
+  //       trans_type: 'CTM', // Customer To Merchant (debit customer wallet)
+  //       callback_url: this.callbackUrl,
+  //       service_id: parseInt(this.serviceId),
+  //       ts: this.getCurrentTimestamp(),
+  //       nickname: 'eBallot', // Shows on USSD prompt for AirtelTigo
+  //     };
+
+  //     // Generate signature
+  //     const signature = this.generateSignature(payload);
+
+  //     // ✨ UPDATED: Configure axios with proxy support
+  //     const axiosConfig = {
+  //       headers: {
+  //         'Authorization': `${this.clientKey}:${signature}`,
+  //         'Content-Type': 'application/json',
+  //       },
+  //       timeout: 30000, // 30 second timeout
+  //     };
+
+  //     // Use proxy if available
+  //     if (this.httpsAgent) {
+  //       axiosConfig.httpsAgent = this.httpsAgent;
+  //       console.log('🔒 Using static IP proxy for this request');
+  //     }
+
+  //     // Make API request
+  //     const response = await axios.post(
+  //       `${this.baseUrl}/sendRequest`,
+  //       payload,
+  //       axiosConfig
+  //     );
+
+  //     console.log('✅ Payment initiated successfully');
+  //     console.log('Response:', response.data);
+
+  //     // Check response code
+  //     const respCode = response.data.resp_code;
+      
+  //     if (respCode === '015') {
+  //       // Request successfully received for processing
+  //       return {
+  //         success: true,
+  //         message: 'Payment request sent to customer',
+  //         transactionRef: reference,
+  //         respCode: respCode,
+  //         respDesc: response.data.resp_desc,
+  //         network: network,
+  //         phoneNumber: formattedPhone,
+  //       };
+  //     } else {
+  //       // Other response codes
+  //       return {
+  //         success: false,
+  //         message: response.data.resp_desc || 'Payment initiation failed',
+  //         transactionRef: reference,
+  //         respCode: respCode,
+  //         respDesc: response.data.resp_desc,
+  //       };
+  //     }
+
+  //   } catch (error) {
+  //     console.error('❌ AppsNmobile payment error:', error.response?.data || error.message);
+      
+  //     throw new Error(
+  //       error.response?.data?.resp_desc || 
+  //       error.response?.data?.message || 
+  //       error.message || 
+  //       'Payment initiation failed'
+  //     );
+  //   }
+  // }
+
   async initiatePayment(paymentData) {
-    const {
-      phoneNumber,
-      amount,
-      reference,
-      description = 'eBallot Voting',
-    } = paymentData;
+  const {
+    phoneNumber,
+    amount,
+    reference,
+    description = 'eBallot Voting',
+  } = paymentData;
 
-    try {
-      console.log('💳 Initiating AppsNmobile payment...');
+  try {
+    console.log('💳 Initiating AppsNmobile payment...');
+    
+    // Format phone number and detect network
+    const formattedPhone = this.formatPhoneNumber(phoneNumber);
+    const network = this.detectNetwork(phoneNumber);
+    
+    console.log(`📱 Phone: ${formattedPhone}, Network: ${network}`);
+
+    // ✨ ADD MTN-specific validation
+    if (network === 'MTN') {
+      console.log('⚠️ MTN payment - checking for common issues...');
       
-      // Format phone number and detect network
-      const formattedPhone = this.formatPhoneNumber(phoneNumber);
-      const network = this.detectNetwork(phoneNumber);
-      
-      console.log(`📱 Phone: ${formattedPhone}, Network: ${network}`);
-
-      // Prepare request payload
-      const payload = {
-        customer_number: formattedPhone,
-        amount: parseFloat(amount).toFixed(2),
-        exttrid: reference,
-        reference: description.substring(0, 10), // Max 10 chars for USSD prompt
-        nw: network,
-        trans_type: 'CTM', // Customer To Merchant (debit customer wallet)
-        callback_url: this.callbackUrl,
-        service_id: parseInt(this.serviceId),
-        ts: this.getCurrentTimestamp(),
-        nickname: 'eBallot', // Shows on USSD prompt for AirtelTigo
-      };
-
-      // Generate signature
-      const signature = this.generateSignature(payload);
-
-      // ✨ UPDATED: Configure axios with proxy support
-      const axiosConfig = {
-        headers: {
-          'Authorization': `${this.clientKey}:${signature}`,
-          'Content-Type': 'application/json',
-        },
-        timeout: 30000, // 30 second timeout
-      };
-
-      // Use proxy if available
-      if (this.httpsAgent) {
-        axiosConfig.httpsAgent = this.httpsAgent;
-        console.log('🔒 Using static IP proxy for this request');
+      // MTN requires exact 12-digit format
+      if (formattedPhone.length !== 12) {
+        throw new Error('Invalid MTN phone number format');
       }
-
-      // Make API request
-      const response = await axios.post(
-        `${this.baseUrl}/sendRequest`,
-        payload,
-        axiosConfig
-      );
-
-      console.log('✅ Payment initiated successfully');
-      console.log('Response:', response.data);
-
-      // Check response code
-      const respCode = response.data.resp_code;
       
-      if (respCode === '015') {
-        // Request successfully received for processing
-        return {
-          success: true,
-          message: 'Payment request sent to customer',
-          transactionRef: reference,
-          respCode: respCode,
-          respDesc: response.data.resp_desc,
-          network: network,
-          phoneNumber: formattedPhone,
-        };
-      } else {
-        // Other response codes
-        return {
-          success: false,
-          message: response.data.resp_desc || 'Payment initiation failed',
-          transactionRef: reference,
-          respCode: respCode,
-          respDesc: response.data.resp_desc,
-        };
+      // MTN has specific prefixes
+      const mtnPrefix = formattedPhone.substring(3, 5);
+      if (!['24', '25', '54', '55', '59'].includes(mtnPrefix)) {
+        throw new Error('Invalid MTN number prefix');
       }
-
-    } catch (error) {
-      console.error('❌ AppsNmobile payment error:', error.response?.data || error.message);
       
-      throw new Error(
-        error.response?.data?.resp_desc || 
-        error.response?.data?.message || 
-        error.message || 
-        'Payment initiation failed'
-      );
+      console.log('✅ MTN number validation passed');
     }
+
+    // Prepare request payload
+    const payload = {
+      customer_number: formattedPhone,
+      amount: parseFloat(amount).toFixed(2),
+      exttrid: reference,
+      reference: description.substring(0, 10),
+      nw: network,
+      trans_type: 'CTM',
+      callback_url: this.callbackUrl,
+      service_id: parseInt(this.serviceId),
+      ts: this.getCurrentTimestamp(),
+      nickname: 'eBallot',
+    };
+
+    // Generate signature
+    const signature = this.generateSignature(payload);
+
+    // Configure axios with proxy support
+    const axiosConfig = {
+      headers: {
+        'Authorization': `${this.clientKey}:${signature}`,
+        'Content-Type': 'application/json',
+      },
+      timeout: network === 'MTN' ? 45000 : 30000, // ✨ Longer timeout for MTN
+    };
+
+    // Use proxy if available
+    if (this.httpsAgent) {
+      axiosConfig.httpsAgent = this.httpsAgent;
+      console.log('🔒 Using static IP proxy for this request');
+    }
+
+    // Make API request
+    const response = await axios.post(
+      `${this.baseUrl}/sendRequest`,
+      payload,
+      axiosConfig
+    );
+
+    console.log('✅ Payment initiated successfully');
+    console.log('Response:', response.data);
+
+    // Check response code
+    const respCode = response.data.resp_code;
+    
+    if (respCode === '015') {
+      // ✨ ADD MTN-specific message
+      const message = network === 'MTN' 
+        ? 'Payment request sent. MTN users: Check your phone or dial *170# to approve.'
+        : 'Payment request sent to customer';
+      
+      return {
+        success: true,
+        message: message,
+        transactionRef: reference,
+        respCode: respCode,
+        respDesc: response.data.resp_desc,
+        network: network,
+        phoneNumber: formattedPhone,
+      };
+    } else {
+      return {
+        success: false,
+        message: response.data.resp_desc || 'Payment initiation failed',
+        transactionRef: reference,
+        respCode: respCode,
+        respDesc: response.data.resp_desc,
+      };
+    }
+
+  } catch (error) {
+    console.error('❌ AppsNmobile payment error:', error.response?.data || error.message);
+    
+    throw new Error(
+      error.response?.data?.resp_desc || 
+      error.response?.data?.message || 
+      error.message || 
+      'Payment initiation failed'
+    );
   }
+}
 
   /**
    * Check transaction status
