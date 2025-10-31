@@ -1086,14 +1086,14 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 
 async initiatePayment(accountNumber, amount, network, merchantReference) {
   try {
-    // Get the payment data from cache
+    console.log('💳 Initiating payment via Paystack...');
+    
     const paymentData = cache.get(merchantReference);
     
     if (!paymentData) {
       throw new Error('Payment data not found in cache');
     }
 
-    // Create a vote record first
     const PaymentService = require('./payment.service');
     const vote = await prisma.vote.create({
       data: {
@@ -1115,24 +1115,14 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
 
     console.log('✅ Vote created:', vote.id);
 
-    // ✨ SMART ROUTING: Use Paystack for MTN, AppsNmobile for others
-    if (network === 'MTN') {
-      console.log('💳 Initiating payment via Paystack (MTN)...');
-      const result = await PaymentService.initializePaystackPayment(
-        vote.id,
-        accountNumber
-      );
-      console.log('✅ Paystack payment initiated:', result);
-      return result;
-    } else {
-      console.log('💳 Initiating payment via AppsNmobile (VOD/AIR)...');
-      const result = await PaymentService.initializeUSSDPayment(
-        vote.id,
-        accountNumber
-      );
-      console.log('✅ AppsNmobile payment initiated:', result);
-      return result;
-    }
+    // ✨ Use direct mobile money charge (no checkout page)
+    const result = await PaymentService.initializePaystackMobileMoneyCharge(
+      vote.id,
+      accountNumber
+    );
+
+    console.log('✅ Paystack mobile money charge initiated:', result);
+    return result;
   } catch (error) {
     console.error('❌ Payment initiation error:', error.message);
     throw error;

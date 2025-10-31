@@ -1054,6 +1054,147 @@ class PaymentService {
 //   }
 // }
 
+/**
+ * Initialize USSD Mobile Money payment via Paystack Charge API
+ * This sends a direct mobile money prompt (no checkout page needed)
+ * @param {String} voteId - Vote ID
+ * @param {String} phoneNumber - Customer phone
+ * @returns {Object} - Payment initialization data
+ */
+static async initializePaystackMobileMoneyCharge(voteId, phoneNumber) {
+  // Get vote details
+  const vote = await prisma.vote.findUnique({
+    where: { id: voteId },
+    include: {
+      contest: true,
+      contestant: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  });
+
+  if (!vote) {
+    throw new Error('Vote not found');
+  }
+
+  if (vote.status === 'COMPLETED') {
+    throw new Error('Vote already paid');
+  }
+
+  // Format phone number
+  const formattedPhone = phoneNumber.startsWith('233') 
+    ? phoneNumber 
+    : `233${phoneNumber.replace(/^0/, '')}`;
+
+  // Detect provider
+  const prefix = formattedPhone.substring(3, 5);
+  let provider = 'mtn'; // default
+  if (['20', '50'].includes(prefix)) {
+    provider = 'vod';
+  } else if (['26', '27', '56', '57'].includes(prefix)) {
+    provider = 'tgo'; // AirtelTigo
+  }
+
+  // Calculate amount (in kobo for Paystack - multiply by 100)
+  const amount = vote.contest.votePrice * vote.voteCount * 100;
+
+  // Generate email from phone
+  const email = `${formattedPhone}@eballotbox.voting`;
+
+  // Generate unique reference
+  const reference = `USSD-${Date.now()}-${voteId.substring(0, 8)}`;
+
+  // Create payment record
+  const payment = await prisma.payment.create({
+    data: {
+      voteId,
+      contestId: vote.contestId,
+      userId: vote.userId,
+      amount: vote.contest.votePrice * vote.voteCount,
+      method: PAYMENT_METHODS.PAYSTACK,
+      status: PAYMENT_STATUS.PENDING,
+      reference,
+      phoneNumber,
+      metadata: {
+        contestantName: vote.contestant.name,
+        voteCount: vote.voteCount,
+        initiatedVia: 'USSD',
+        provider: provider,
+      },
+    },
+  });
+
+  try {
+    console.log('💳 Charging mobile money via Paystack...');
+
+    // ✨ Use Paystack Charge API for direct mobile money prompt
+    const response = await axios.post(
+      'https://api.paystack.co/charge',
+      {
+        email: email,
+        amount: amount,
+        mobile_money: {
+          phone: formattedPhone,
+          provider: provider, // mtn, vod, or tgo
+        },
+        reference: reference,
+        metadata: {
+          voteId,
+          paymentId: payment.id,
+          contestId: vote.contestId,
+          contestantName: vote.contestant.name,
+          phoneNumber: phoneNumber,
+          initiatedVia: 'USSD',
+        },
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${config.paystack.secretKey}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    console.log('✅ Paystack charge response:', response.data);
+
+    // Send SMS notification
+    try {
+      const formattedPhone = smsService.formatPhoneNumber(phoneNumber);
+      if (formattedPhone) {
+        const message = `Payment initiated for ${vote.voteCount} vote(s) for ${vote.contestant.name}.\n\nAmount: GHS ${payment.amount}\nReference: ${reference}\n\nApprove the prompt on your phone.\n\neBallot Box`;
+        await smsService.sendSMS(formattedPhone, message);
+        console.log(`Payment initiation SMS sent to ${formattedPhone}`);
+      }
+    } catch (smsError) {
+      console.error('Failed to send payment SMS:', smsError.message);
+    }
+
+    return {
+      paymentId: payment.id,
+      reference,
+      provider: provider,
+      network: provider.toUpperCase(),
+      amount: payment.amount,
+      message: response.data.data.display_text || 'Check your phone for payment prompt',
+      status: response.data.data.status,
+    };
+  } catch (error) {
+    // Update payment status to failed
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { status: PAYMENT_STATUS.FAILED },
+    });
+
+    console.error('❌ Paystack charge error:', error.response?.data || error.message);
+
+    throw new Error(
+      error.response?.data?.message || 'Failed to initialize mobile money payment'
+    );
+  }
+}
+
 
   /**
    * Get payment by ID
