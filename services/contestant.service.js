@@ -419,9 +419,9 @@ class ContestantService {
         const cleanCode = contestantCode.trim().toUpperCase();
         
         // Check format
-        if (!/^[A-Z0-9]{3,10}$/.test(cleanCode)) {
-          throw new Error('Invalid contestant code format. Code must be 3-10 alphanumeric characters');
-        }
+        // if (!/^[A-Z0-9]{3,10}$/.test(cleanCode)) {
+        //   throw new Error('Invalid contestant code format. Code must be 3-10 alphanumeric characters');
+        // }
 
         // Check if code exists for another contestant
         const existingCode = await prisma.contestant.findUnique({
