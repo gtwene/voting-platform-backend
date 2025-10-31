@@ -14,23 +14,23 @@ class ContestantService {
     const { categoryId, name, bio, order, contestantCode } = contestantData;
 
     // ✅ Validate contestantCode if provided
-    if (contestantCode) {
-      const cleanCode = contestantCode.trim().toUpperCase();
+    // if (contestantCode) {
+    //   const cleanCode = contestantCode.trim().toUpperCase();
       
-      // Check format: 3-10 alphanumeric characters
-      if (!/^[A-Z0-9]{3,10}$/.test(cleanCode)) {
-        throw new Error('Invalid contestant code format. Code must be 3-10 alphanumeric characters (e.g., BA001, MG023)');
-      }
+    //   // Check format: 3-10 alphanumeric characters
+    //   if (!/^[A-Z0-9]{3,10}$/.test(cleanCode)) {
+    //     throw new Error('Invalid contestant code format. Code must be 3-10 alphanumeric characters (e.g., BA001, MG023)');
+    //   }
 
-      // Check if code already exists
-      const existingCode = await prisma.contestant.findUnique({
-        where: { contestantCode: cleanCode }
-      });
+    //   // Check if code already exists
+    //   const existingCode = await prisma.contestant.findUnique({
+    //     where: { contestantCode: cleanCode }
+    //   });
 
-      if (existingCode) {
-        throw new Error(`Contestant code ${cleanCode} is already in use by another contestant`);
-      }
-    }
+    //   if (existingCode) {
+    //     throw new Error(`Contestant code ${cleanCode} is already in use by another contestant`);
+    //   }
+    // }
 
     // Super Admin - no restrictions
     if (userRole === ROLES.SUPER_ADMIN) {
