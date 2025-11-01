@@ -214,89 +214,6 @@ class VoteService {
    * @param {Object} filters - Filter options
    * @returns {Object} - Votes list with pagination
    */
-  // static async getContestVotes(contestId, userId, filters = {}) {
-  //   const {
-  //     page = 1,
-  //     pageSize = DEFAULT_PAGE_SIZE,
-  //     categoryId,
-  //     contestantId,
-  //     status,
-  //   } = filters;
-
-  //   // Verify contest belongs to user
-  //   const contest = await prisma.contest.findFirst({
-  //     where: {
-  //       id: contestId,
-  //       userId,
-  //     },
-  //   });
-
-  //   if (!contest) {
-  //     throw new Error('Contest not found or you do not have access');
-  //   }
-
-  //   const skip = (page - 1) * pageSize;
-  //   const take = parseInt(pageSize);
-
-  //   // Build where clause
-  //   const where = { contestId };
-
-  //   if (categoryId) {
-  //     where.categoryId = categoryId;
-  //   }
-
-  //   if (contestantId) {
-  //     where.contestantId = contestantId;
-  //   }
-
-  //   if (status) {
-  //     where.status = status;
-  //   }
-
-  //   // Get votes and total count
-  //   const [votes, total] = await Promise.all([
-  //     prisma.vote.findMany({
-  //       where,
-  //       include: {
-  //         contestant: {
-  //           select: {
-  //             id: true,
-  //             name: true,
-  //             photo: true,
-  //           },
-  //         },
-  //         category: {
-  //           select: {
-  //             id: true,
-  //             name: true,
-  //           },
-  //         },
-  //         user: {
-  //           select: {
-  //             id: true,
-  //             email: true,
-  //             firstName: true,
-  //             lastName: true,
-  //           },
-  //         },
-  //       },
-  //       skip,
-  //       take,
-  //       orderBy: { createdAt: 'desc' },
-  //     }),
-  //     prisma.vote.count({ where }),
-  //   ]);
-
-  //   return {
-  //     votes,
-  //     pagination: {
-  //       page: parseInt(page),
-  //       pageSize: take,
-  //       total,
-  //       totalPages: Math.ceil(total / take),
-  //     },
-  //   };
-  // }
 
   static async getContestVotes(contestId, userId, userRole, filters = {}) {
     const {
@@ -448,63 +365,7 @@ class VoteService {
    * @param {String} userId - User ID (for ownership check)
    * @returns {Object} - Voting statistics
    */
-  // static async getVotingStats(contestId, userId) {
-  //   const contest = await prisma.contest.findFirst({
-  //     where: {
-  //       id: contestId,
-  //       userId,
-  //     },
-  //   });
 
-  //   if (!contest) {
-  //     throw new Error('Contest not found or you do not have access');
-  //   }
-
-  //   // Get total votes
-  //   const totalVotes = await prisma.vote.aggregate({
-  //     where: { contestId },
-  //     _sum: { voteCount: true },
-  //     _count: true,
-  //   });
-
-  //   // Get votes by category
-  //   const votesByCategory = await prisma.vote.groupBy({
-  //     by: ['categoryId'],
-  //     where: { contestId },
-  //     _sum: { voteCount: true },
-  //     _count: true,
-  //   });
-
-  //   // Get top contestants
-  //   const topContestants = await prisma.contestant.findMany({
-  //     where: {
-  //       category: {
-  //         contestId,
-  //       },
-  //     },
-  //     select: {
-  //       id: true,
-  //       name: true,
-  //       photo: true,
-  //       voteCount: true,
-  //       category: {
-  //         select: {
-  //           id: true,
-  //           name: true,
-  //         },
-  //       },
-  //     },
-  //     orderBy: { voteCount: 'desc' },
-  //     take: 10,
-  //   });
-
-  //   return {
-  //     totalVotes: totalVotes._sum.voteCount || 0,
-  //     totalTransactions: totalVotes._count,
-  //     votesByCategory,
-  //     topContestants,
-  //   };
-  // }
   static async getVotingStats(contestId, userId, userRole) {
     // ✅ Super Admin can view all contests, others need ownership
     if (userRole !== USER_ROLES.SUPER_ADMIN) {
@@ -570,35 +431,7 @@ class VoteService {
    * @param {Number} days - Number of days
    * @returns {Array} - Daily votes
    */
-  // static async getDailyVotes(contestId, userId, days = 7) {
-  //   const contest = await prisma.contest.findFirst({
-  //     where: {
-  //       id: contestId,
-  //       userId,
-  //     },
-  //   });
 
-  //   if (!contest) {
-  //     throw new Error('Contest not found or you do not have access');
-  //   }
-
-  //   const daysAgo = new Date();
-  //   daysAgo.setDate(daysAgo.getDate() - days);
-
-  //   const dailyVotes = await prisma.$queryRaw`
-  //     SELECT 
-  //       DATE(createdAt) as date,
-  //       SUM(voteCount) as votes,
-  //       COUNT(*) as transactions
-  //     FROM votes
-  //     WHERE contestId = ${contestId}
-  //       AND createdAt >= ${daysAgo}
-  //     GROUP BY DATE(createdAt)
-  //     ORDER BY date DESC
-  //   `;
-
-  //   return dailyVotes;
-  // }
   static async getDailyVotes(contestId, userId, userRole, days = 7) {
     // ✅ Super Admin can view all contests, others need ownership
     if (userRole !== USER_ROLES.SUPER_ADMIN) {

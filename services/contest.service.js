@@ -467,6 +467,71 @@ class ContestService {
 //   return contest;
 // }
 
+// static async getPublicContest(contestId) {
+//   const contest = await prisma.contest.findUnique({
+//     where: { id: contestId },
+//     include: {
+//       host: {
+//         select: {
+//           id: true,
+//           name: true,
+//           logo: true,
+//           description: true,
+//         },
+//       },
+//       categories: {
+//         where: {
+//           contestants: {
+//             some: {},
+//           },
+//         },
+//         include: {
+//           contestants: {
+//             select: {
+//               id: true,
+//               name: true,
+//               photo: true,
+//               bio: true,
+//               voteCount: true,
+//               order: true,
+//               contestantCode: true,  
+//               categoryId: true,
+//               userId: true,
+//               createdAt: true,
+//               updatedAt: true,
+//             },
+//             orderBy: { order: 'asc' },
+//           },
+//         },
+//         orderBy: { order: 'asc' },
+//       },
+//     },
+//   });
+
+//   if (!contest) {
+//     throw new Error('Contest not found');
+//   }
+
+//   if (contest.status !== CONTEST_STATUS.ACTIVE) {
+//     throw new Error('Contest is not currently active');
+//   }
+
+//   if (contest.endDate && new Date(contest.endDate) < new Date()) {
+//     throw new Error('Contest has ended');
+//   }
+
+//   // If results should be hidden, remove vote counts
+//   if (!contest.showResults) {
+//     contest.categories.forEach((category) => {
+//       category.contestants.forEach((contestant) => {
+//         delete contestant.voteCount;
+//       });
+//     });
+//   }
+
+//   return contest;
+// }
+
 static async getPublicContest(contestId) {
   const contest = await prisma.contest.findUnique({
     where: { id: contestId },
@@ -492,9 +557,8 @@ static async getPublicContest(contestId) {
               name: true,
               photo: true,
               bio: true,
-              voteCount: true,
               order: true,
-              contestantCode: true,  
+              contestantCode: true,
               categoryId: true,
               userId: true,
               createdAt: true,
@@ -519,6 +583,34 @@ static async getPublicContest(contestId) {
   if (contest.endDate && new Date(contest.endDate) < new Date()) {
     throw new Error('Contest has ended');
   }
+
+  // ✅ Calculate real-time vote counts from Vote table
+  const contestantIds = contest.categories.flatMap(
+    category => category.contestants.map(c => c.id)
+  );
+
+  const voteAggregates = await prisma.vote.groupBy({
+    by: ['contestantId'],
+    where: {
+      contestantId: { in: contestantIds },
+      status: 'COMPLETED',
+    },
+    _sum: {
+      voteCount: true,
+    },
+  });
+
+  // Create a map of contestantId -> total vote count
+  const voteCountMap = new Map(
+    voteAggregates.map(v => [v.contestantId, v._sum.voteCount || 0])
+  );
+
+  // Add vote counts to contestants
+  contest.categories.forEach(category => {
+    category.contestants.forEach(contestant => {
+      contestant.voteCount = voteCountMap.get(contestant.id) || 0;
+    });
+  });
 
   // If results should be hidden, remove vote counts
   if (!contest.showResults) {
