@@ -787,9 +787,9 @@ static async getPublicContest(contestId) {
         throw new Error('Contest not found');
       }
 
-      if (contest._count.votes > 0 || contest._count.payments > 0) {
-        throw new Error('Cannot delete contest with existing votes or payments');
-      }
+      // if (contest._count.votes > 0 || contest._count.payments > 0) {
+      //   throw new Error('Cannot delete contest with existing votes or payments');
+      // }
 
       if (contest.banner) {
         deleteFile(contest.banner);

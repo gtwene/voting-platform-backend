@@ -622,9 +622,9 @@ class ContestantService {
         throw new Error('Contestant not found');
       }
 
-      if (contestant._count.votes > 0) {
-        throw new Error('Cannot delete contestant with existing votes');
-      }
+      // if (contestant._count.votes > 0) {
+      //   throw new Error('Cannot delete contestant with existing votes');
+      // }
 
       if (contestant.photo) {
         deleteFile(contestant.photo);

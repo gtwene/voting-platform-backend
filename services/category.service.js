@@ -474,9 +474,9 @@ class CategoryService {
         throw new Error('Category not found');
       }
 
-      if (category._count.votes > 0) {
-        throw new Error('Cannot delete category with existing votes');
-      }
+      // if (category._count.votes > 0) {
+      //   throw new Error('Cannot delete category with existing votes');
+      // }
 
       await prisma.category.delete({
         where: { id: categoryId },

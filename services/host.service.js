@@ -328,9 +328,9 @@ class HostService {
         throw new Error('Host not found');
       }
 
-      if (host._count.contests > 0) {
-        throw new Error('Cannot delete host with existing contests. Delete contests first.');
-      }
+      // if (host._count.contests > 0) {
+      //   throw new Error('Cannot delete host with existing contests. Delete contests first.');
+      // }
 
       if (host.logo) {
         deleteFile(host.logo);
