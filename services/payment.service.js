@@ -309,8 +309,8 @@ class PaymentService {
 
     try {
       // Put a 1.5 seconds delay here to avoid rapid request
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
+      await new Promise(resolve => setTimeout(resolve, 2500));
+
       const paymentResult = await AppsNmobileService.initiatePayment({
         phoneNumber: phoneNumber,
         amount: amount,
