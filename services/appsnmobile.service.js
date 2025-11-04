@@ -216,17 +216,17 @@ class AppsNmobileService {
   try {
     console.log('💳 Initiating AppsNmobile payment...');
     
-    // Format phone number and detect network
+
     const formattedPhone = this.formatPhoneNumber(phoneNumber);
     const network = this.detectNetwork(phoneNumber);
     
     console.log(`📱 Phone: ${formattedPhone}, Network: ${network}`);
 
-    // ✨ ADD MTN-specific validation
+  
     if (network === 'MTN') {
       console.log('⚠️ MTN payment - checking for common issues...');
       
-      // MTN requires exact 12-digit format
+      
       if (formattedPhone.length !== 12) {
         throw new Error('Invalid MTN phone number format');
       }
@@ -254,7 +254,6 @@ class AppsNmobileService {
       nickname: 'eBallot',
     };
 
-    // Generate signature
     const signature = this.generateSignature(payload);
 
     // Configure axios with proxy support
@@ -263,7 +262,7 @@ class AppsNmobileService {
         'Authorization': `${this.clientKey}:${signature}`,
         'Content-Type': 'application/json',
       },
-      timeout: network === 'MTN' ? 45000 : 30000, // ✨ Longer timeout for MTN
+      timeout: network === 'MTN' ? 45000 : 30000, // Longer timeout for MTN - godfrey
     };
 
     // Use proxy if available
