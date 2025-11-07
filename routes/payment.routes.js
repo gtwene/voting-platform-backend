@@ -181,4 +181,38 @@ router.get(
   PaymentController.getContestPayments
 );
 
+
+/**
+ * ============================================
+ * MANUAL PAYMENT COMPLETION (ADMIN USE ONLY)
+ * ============================================
+ */
+router.post('/manual-complete/:reference', async (req, res) => {
+  const { reference } = req.params;
+  const PaymentService = require('../services/payment.service'); // adjust if needed
+
+  try {
+    console.log('🔧 Manual completion triggered for:', reference);
+
+    const result = await PaymentService.completeUSSDPayment(reference, {
+      manualTrigger: true,
+      triggeredBy: req.user ? req.user.email : 'manual',
+      triggeredAt: new Date().toISOString(),
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Payment ${reference} manually completed successfully.`,
+      result,
+    });
+  } catch (error) {
+    console.error('❌ Manual completion error:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Error manually completing payment.',
+    });
+  }
+});
+
+
 module.exports = router;
