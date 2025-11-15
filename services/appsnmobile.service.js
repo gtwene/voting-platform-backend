@@ -5,6 +5,8 @@ const { HttpsProxyAgent } = require('https-proxy-agent');
 /**
  * AppsNmobile Orchard API Service
  * Handles Mobile Money payments for USSD voting
+ * 
+ * 🔥 DIAGNOSTIC VERSION - Added extensive logging
  */
 class AppsNmobileService {
   constructor() {
@@ -19,8 +21,6 @@ class AppsNmobileService {
     this.proxyUrl = process.env.QUOTAGUARDSTATIC_URL;
     if (this.proxyUrl) {
       this.httpsAgent = new HttpsProxyAgent(this.proxyUrl);
-      // console.log('✅ Using QuotaGuard Static proxy for AppsNmobile requests');
-      // console.log('📍 Static IP: 34.226.234.116');
     } else {
       console.warn('⚠️ No proxy configured - requests will use dynamic IP');
     }
@@ -29,12 +29,18 @@ class AppsNmobileService {
     if (!this.clientKey || !this.secretKey || !this.serviceId) {
       console.warn('⚠️ AppsNmobile credentials not configured in environment variables');
     }
+    
+    // 🔍 DIAGNOSTIC: Log configuration (masked)
+    console.log('📋 AppsNmobile Configuration:');
+    console.log(`  - Client Key: ${this.clientKey ? this.clientKey.substring(0, 10) + '...' : 'MISSING'}`);
+    console.log(`  - Service ID: ${this.serviceId || 'MISSING'}`);
+    console.log(`  - Base URL: ${this.baseUrl || 'MISSING'}`);
+    console.log(`  - Callback URL: ${this.callbackUrl || 'MISSING'}`);
+    console.log(`  - Proxy: ${this.proxyUrl ? 'Enabled' : 'Disabled'}`);
   }
 
   /**
    * Generate HMAC signature for API authentication
-   * @param {Object} payload - Request payload
-   * @returns {String} - HMAC signature
    */
   generateSignature(payload) {
     const jsonPayload = JSON.stringify(payload);
@@ -45,7 +51,6 @@ class AppsNmobileService {
 
   /**
    * Get current timestamp in required format (UTC)
-   * @returns {String} - Formatted timestamp (YYYY-MM-DD HH:MI:SS)
    */
   getCurrentTimestamp() {
     const now = new Date();
@@ -61,8 +66,6 @@ class AppsNmobileService {
 
   /**
    * Format phone number for Ghana mobile networks
-   * @param {String} phoneNumber - Phone number to format
-   * @returns {String} - Formatted phone number (233XXXXXXXXX)
    */
   formatPhoneNumber(phoneNumber) {
     const cleaned = phoneNumber.replace(/[\s\-\(\)]/g, '');
@@ -84,8 +87,6 @@ class AppsNmobileService {
 
   /**
    * Detect mobile network from phone number
-   * @param {String} phoneNumber - Phone number
-   * @returns {String} - Network code (MTN, VOD, AIR)
    */
   detectNetwork(phoneNumber) {
     const formatted = this.formatPhoneNumber(phoneNumber);
@@ -103,11 +104,7 @@ class AppsNmobileService {
   }
 
   /**
-   * 🔥 CRITICAL FIX: Initiate payment request WITHOUT blocking delays
-   * MTN delay should be handled by the CALLER (in background thread), not here
-   * 
-   * @param {Object} paymentData - Payment details
-   * @returns {Object} - Payment initiation response
+   * 🔥 DIAGNOSTIC VERSION: Initiate payment with extensive logging
    */
   async initiatePayment(paymentData) {
     const {
@@ -119,81 +116,87 @@ class AppsNmobileService {
 
     try {
       console.log('💳 Initiating AppsNmobile payment...');
+      console.log('📋 Payment Data Received:', {
+        phoneNumber: phoneNumber,
+        amount: amount,
+        reference: reference,
+        description: description,
+      });
       
       const formattedPhone = this.formatPhoneNumber(phoneNumber);
       const network = this.detectNetwork(phoneNumber);
       
-      console.log(`📱 Phone: ${formattedPhone}, Network: ${network}`);
+      console.log(`📱 Formatted Phone: ${formattedPhone}, Network: ${network}`);
 
-      // ✅ Validate phone number format
+      // Validate phone number format
       if (formattedPhone.length !== 12) {
-        throw new Error('Invalid phone number format');
+        throw new Error(`Invalid phone number format: ${formattedPhone} (length: ${formattedPhone.length})`);
       }
 
-      // ✅ Validate network-specific prefixes
+      // Validate network-specific prefixes
       const prefix = formattedPhone.substring(3, 5);
       if (network === 'MTN' && !['24', '25', '54', '55', '59'].includes(prefix)) {
         throw new Error('Invalid MTN number prefix');
-      } else if (network === 'VOD' && !['20', '50'].includes(prefix)) {
-        throw new Error('Invalid Vodafone number prefix');
-      } else if (network === 'AIR' && !['26', '27', '56', '57'].includes(prefix)) {
-        throw new Error('Invalid AirtelTigo number prefix');
       }
       
       console.log('✅ Phone number validation passed');
 
-      // ⚠️ REMOVED MTN DELAY FROM HERE - Should be in background thread!
-      // The delay blocks USSD response if done here
-
-      // Prepare payload
+      // 🔍 CRITICAL: Build payload with exact AppsNmobile specs
+      const timestamp = this.getCurrentTimestamp();
+      
       const payload = {
         customer_number: formattedPhone,
         amount: parseFloat(amount).toFixed(2),
         exttrid: reference,
         reference: description.substring(0, 10),
         nw: network,
-        trans_type: 'CTM',
+        trans_type: 'CTM', // Customer-to-Merchant
         callback_url: this.callbackUrl,
         service_id: parseInt(this.serviceId),
-        ts: this.getCurrentTimestamp(),
+        ts: timestamp,
         nickname: 'eBallot',
       };
 
-      const signature = this.generateSignature(payload);
+      console.log('📦 Request Payload:', JSON.stringify(payload, null, 2));
 
-      // Configure axios with proxy support
+      const signature = this.generateSignature(payload);
+      console.log('🔐 HMAC Signature Generated:', signature.substring(0, 20) + '...');
+
+      // Configure axios
       const axiosConfig = {
         headers: {
           'Authorization': `${this.clientKey}:${signature}`,
           'Content-Type': 'application/json',
         },
-        timeout: network === 'MTN' ? 45000 : 30000, // MTN gets longer timeout
+        timeout: network === 'MTN' ? 45000 : 30000,
       };
 
-      // Use proxy if available
       if (this.httpsAgent) {
         axiosConfig.httpsAgent = this.httpsAgent;
-        console.log('🔒 Using static IP proxy for this request');
+        console.log('🔒 Using static IP proxy');
       }
 
+      const fullUrl = `${this.baseUrl}/sendRequest`;
+      console.log('🌐 API Endpoint:', fullUrl);
       console.log('📤 Sending request to AppsNmobile API...');
-      const response = await axios.post(
-        `${this.baseUrl}/sendRequest`,
-        payload,
-        axiosConfig
-      );
+      console.log('⏰ Request timestamp:', new Date().toISOString());
+
+      const response = await axios.post(fullUrl, payload, axiosConfig);
 
       console.log('✅ Payment initiated successfully');
-      console.log('Response:', response.data);
+      console.log('📥 Full API Response:', JSON.stringify(response.data, null, 2));
+      console.log('⏰ Response received at:', new Date().toISOString());
 
       const respCode = response.data.resp_code;
+      const respDesc = response.data.resp_desc;
+      
+      console.log(`📊 Response Code: ${respCode}, Description: ${respDesc}`);
       
       if (respCode === '015') {
-        // Payment prompt sent successfully
         let message;
         
         if (network === 'MTN') {
-          message = '⚠️ MTN USERS: Please dial *170# on your phone and approve the pending payment request.';
+          message = '⚠️ MTN USERS: Payment prompt should appear on your screen. If not, dial *170# to approve.';
         } else if (network === 'VOD') {
           message = '✅ Payment prompt sent! Check your Vodafone Cash phone for approval.';
         } else {
@@ -205,25 +208,44 @@ class AppsNmobileService {
           message: message,
           transactionRef: reference,
           respCode: respCode,
-          respDesc: response.data.resp_desc,
+          respDesc: respDesc,
           network: network,
           phoneNumber: formattedPhone,
           userInstruction: network === 'MTN' 
-            ? 'Dial *170# and enter your MoMo PIN to approve payment'
+            ? 'Payment prompt should appear on screen. Enter your MoMo PIN to approve.'
             : 'Check your phone and enter your MoMo PIN to approve payment',
+          apiResponse: response.data, // 🔍 DIAGNOSTIC: Include full response
         };
       } else {
+        console.error('❌ Payment initiation failed with code:', respCode);
         return {
           success: false,
-          message: response.data.resp_desc || 'Payment initiation failed',
+          message: respDesc || 'Payment initiation failed',
           transactionRef: reference,
           respCode: respCode,
-          respDesc: response.data.resp_desc,
+          respDesc: respDesc,
+          apiResponse: response.data,
         };
       }
 
     } catch (error) {
-      console.error('❌ AppsNmobile payment error:', error.response?.data || error.message);
+      console.error('❌ AppsNmobile payment error:');
+      console.error('Error Type:', error.name);
+      console.error('Error Message:', error.message);
+      
+      if (error.response) {
+        console.error('API Response Status:', error.response.status);
+        console.error('API Response Data:', JSON.stringify(error.response.data, null, 2));
+        console.error('API Response Headers:', error.response.headers);
+      }
+      
+      if (error.request) {
+        console.error('Request Config:', {
+          url: error.config?.url,
+          method: error.config?.method,
+          headers: error.config?.headers,
+        });
+      }
       
       throw new Error(
         error.response?.data?.resp_desc || 
@@ -234,47 +256,39 @@ class AppsNmobileService {
     }
   }
 
-  /**
-   * Check transaction status
-   * @param {String} transactionRef
-   * @returns {Object}
-   */
   async checkTransactionStatus(transactionRef) {
     try {
       console.log('🔍 Checking transaction status for:', transactionRef);
 
-      // Prepare request payload
       const payload = {
         exttrid: transactionRef,
         service_id: parseInt(this.serviceId),
         trans_type: 'TSC',
       };
 
-      // Generate signature
+      console.log('📦 Status Check Payload:', JSON.stringify(payload, null, 2));
+
       const signature = this.generateSignature(payload);
 
-      // Configure axios with proxy support
       const axiosConfig = {
         headers: {
           'Authorization': `${this.clientKey}:${signature}`,
           'Content-Type': 'application/json',
         },
-        timeout: 15000, // 15 second timeout
+        timeout: 15000,
       };
 
-      // Use proxy if available
       if (this.httpsAgent) {
         axiosConfig.httpsAgent = this.httpsAgent;
       }
 
-      // Make API request
       const response = await axios.post(
         `${this.baseUrl}/sendRequest`,
         payload,
         axiosConfig
       );
 
-      console.log('Transaction status response:', response.data);
+      console.log('📥 Transaction status response:', JSON.stringify(response.data, null, 2));
 
       return {
         success: true,
@@ -295,15 +309,9 @@ class AppsNmobileService {
     }
   }
 
-  /**
-   * Process callback from AppsNmobile Orchard API
-   * Called when payment status is received
-   * @param {Object} callbackData - Callback payload from Orchard
-   * @returns {Object} - Processed callback result
-   */
   processCallback(callbackData) {
     try {
-      console.log('📥 Processing AppsNmobile callback:', callbackData);
+      console.log('📥 Processing AppsNmobile callback:', JSON.stringify(callbackData, null, 2));
 
       const {
         trans_id,
@@ -317,8 +325,14 @@ class AppsNmobileService {
       } = callbackData;
 
       // Check if payment was successful
-      // Status code "000" means success
       const isSuccess = trans_status?.startsWith('000');
+      
+      console.log(`📊 Callback Analysis:
+        - Transaction ID: ${trans_id}
+        - Status: ${trans_status}
+        - Success: ${isSuccess}
+        - Description: ${trans_desc}
+      `);
 
       return {
         success: isSuccess,
@@ -338,31 +352,22 @@ class AppsNmobileService {
     }
   }
 
-  /**
-   * Send SMS via Orchard (optional feature)
-   * @param {String} phoneNumber - Recipient phone number
-   * @param {String} message - SMS message (max 160 chars)
-   * @returns {Object} - SMS send result
-   */
   async sendSMS(phoneNumber, message) {
     try {
       const formattedPhone = this.formatPhoneNumber(phoneNumber);
       
-      // Prepare request payload
       const payload = {
         recipient_number: formattedPhone,
-        msg_body: message.substring(0, 160), // Max 160 chars
+        msg_body: message.substring(0, 160),
         unique_id: `SMS-${Date.now()}`,
         sender_id: 'eBallot',
         trans_type: 'SMS',
-        msg_type: 'T', // Text message
+        msg_type: 'T',
         service_id: parseInt(this.serviceId),
       };
 
-      // Generate signature
       const signature = this.generateSignature(payload);
 
-      // Configure axios with proxy support
       const axiosConfig = {
         headers: {
           'Authorization': `${this.clientKey}:${signature}`,
@@ -371,12 +376,10 @@ class AppsNmobileService {
         timeout: 15000,
       };
 
-      // Use proxy if available
       if (this.httpsAgent) {
         axiosConfig.httpsAgent = this.httpsAgent;
       }
 
-      // Make API request
       const response = await axios.post(
         `${this.baseUrl}/sendRequest`,
         payload,
@@ -392,21 +395,16 @@ class AppsNmobileService {
     }
   }
 
-  /**
-   * Check account balance
-   * @returns {Object} - Balance information
-   */
   async checkBalance() {
     try {
       const payload = {
         service_id: parseInt(this.serviceId),
-        trans_type: 'BLC', // Balance Check
+        trans_type: 'BLC',
         ts: this.getCurrentTimestamp(),
       };
 
       const signature = this.generateSignature(payload);
 
-      // Configure axios with proxy support
       const axiosConfig = {
         headers: {
           'Authorization': `${this.clientKey}:${signature}`,
@@ -415,7 +413,6 @@ class AppsNmobileService {
         timeout: 15000,
       };
 
-      // Use proxy if available
       if (this.httpsAgent) {
         axiosConfig.httpsAgent = this.httpsAgent;
       }
