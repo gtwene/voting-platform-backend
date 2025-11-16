@@ -650,11 +650,90 @@ class ArkeselService {
     };
   }
 
-  /**
-   * Handle code amount entry and initiate payment
-   */
+ 
   /**
  * Handle code amount entry and initiate payment
+ */
+// async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+//   if (userData === '0') {
+//     // Cancel - back to main menu
+//     return this.handleNewSession(sessionID, msisdn, userID, network);
+//   }
+
+//   const voteCount = parseInt(userData);
+
+//   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
+//     const message = `Invalid number of votes.\n` +
+//       `Please enter 1-100.\n\n` +
+//       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
+//       `0. Cancel`;
+
+//     return {
+//       userID,
+//       sessionID,
+//       message,
+//       continueSession: true,
+//       msisdn
+//     };
+//   }
+
+//   const amount = lastResponse.votePrice * voteCount;
+
+//   // Store vote details for payment processing
+//   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  
+//   cache.put(uniqueRef, {
+//     msisdn,
+//     amount,
+//     network,
+//     contestId: lastResponse.contestId,
+//     contestTitle: lastResponse.contestTitle,
+//     categoryId: lastResponse.categoryId,
+//     categoryName: lastResponse.categoryName,
+//     contestantId: lastResponse.contestantId,
+//     contestantName: lastResponse.contestantName,
+//     contestantCode: lastResponse.contestantCode,
+//     voteCount,
+//     sessionID,
+//     method: 'code-entry',
+//   }, 600000);
+
+//   const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
+//     `Voting for: ${lastResponse.contestantName}\n` +
+//     `Contest: ${lastResponse.contestTitle}\n` +
+//     `Category: ${lastResponse.categoryName}\n` +
+//     `Votes: ${voteCount}\n` +
+//     `Total: GHS ${amount.toFixed(2)}\n\n` +
+//     `Approve on your phone.\n` +
+//     `Ref: ${uniqueRef.substring(0, 12)}...`;
+
+//   // ✨ Initiate payment after a short delay (fire and forget)
+//   (async () => {
+//     try {
+//       // Wait 1.5-2 seconds to let user see the message
+//       await new Promise(resolve => setTimeout(resolve, 2500)); // or 2000 for 2 seconds
+      
+//       console.log('💳 Initiating payment after delay...');
+//       await this.initiatePayment(msisdn, amount, network, uniqueRef);
+//       console.log('✅ Payment initiated');
+//     } catch (err) {
+//       console.error('Payment initiation error:', err);
+//     }
+//   })();
+
+//   // Return immediately to show message and end session
+//   return {
+//     userID,
+//     sessionID,
+//     message,
+//     continueSession: false,
+//     msisdn
+//   };
+// }
+
+/**
+ * Handle code amount entry and initiate payment
+ * 🔥 UPDATED: Now includes 3.5s delay for MTN (per AppsNmobile recommendation)
  */
 async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
   if (userData === '0') {
@@ -709,17 +788,21 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     `Approve on your phone.\n` +
     `Ref: ${uniqueRef.substring(0, 12)}...`;
 
-  // ✨ Initiate payment after a short delay (fire and forget)
+  // 🔥 MTN 4G->3G NETWORK SWITCH FIX (per AppsNmobile recommendation)
+  // AppsNmobile recommends: 3.5s USSD delay + 2.6s backend delay = 6.1s total
+  // This allows MTN to switch from 4G (data) to 3G (USSD) before payment prompt
   (async () => {
     try {
-      // Wait 1.5-2 seconds to let user see the message
-      await new Promise(resolve => setTimeout(resolve, 2500)); // or 2000 for 2 seconds
+      // 3.5 second delay for MTN, 2 seconds for other networks
+      const delay = network === 'MTN' ? 3500 : 2000;
+      console.log(`⏳ Waiting ${delay}ms for USSD session closure (${network})...`);
+      await new Promise(resolve => setTimeout(resolve, delay));
       
       console.log('💳 Initiating payment after delay...');
       await this.initiatePayment(msisdn, amount, network, uniqueRef);
       console.log('✅ Payment initiated');
     } catch (err) {
-      console.error('Payment initiation error:', err);
+      console.error('❌ Payment initiation error:', err);
     }
   })();
 
@@ -732,72 +815,7 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     msisdn
   };
 }
-  // handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-  //   if (userData === '0') {
-  //     // Cancel - back to main menu
-  //     return this.handleNewSession(sessionID, msisdn, userID, network);
-  //   }
-
-  //   const voteCount = parseInt(userData);
-
-  //   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-  //     const message = `Invalid number of votes.\n` +
-  //       `Please enter 1-100.\n\n` +
-  //       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
-  //       `0. Cancel`;
-
-  //     return {
-  //       userID,
-  //       sessionID,
-  //       message,
-  //       continueSession: true,
-  //       msisdn
-  //     };
-  //   }
-
-  //   const amount = lastResponse.votePrice * voteCount;
-
-  //   // Store vote details for payment processing
-  //   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    
-  //   cache.put(uniqueRef, {
-  //     msisdn,
-  //     amount,
-  //     network,
-  //     contestId: lastResponse.contestId,
-  //     contestTitle: lastResponse.contestTitle,
-  //     categoryId: lastResponse.categoryId,
-  //     categoryName: lastResponse.categoryName,
-  //     contestantId: lastResponse.contestantId,
-  //     contestantName: lastResponse.contestantName,
-  //     contestantCode: lastResponse.contestantCode,
-  //     voteCount,
-  //     sessionID,
-  //     method: 'code-entry', // Track that this was via code entry
-  //   }, 600000);
-
-  //   // Initiate payment
-  //   this.initiatePayment(msisdn, amount, network, uniqueRef).catch(err => {
-  //     console.error('Payment initiation error:', err);
-  //   });
-
-  //   const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
-  //     `Voting for: ${lastResponse.contestantName}\n` +
-  //     `Contest: ${lastResponse.contestTitle}\n` +
-  //     `Category: ${lastResponse.categoryName}\n` +
-  //     `Votes: ${voteCount}\n` +
-  //     `Total: GHS ${amount.toFixed(2)}\n\n` +
-  //     `Approve on your phone.\n` +
-  //     `Ref: ${uniqueRef.substring(0, 12)}...`;
-
-  //   return {
-  //     userID,
-  //     sessionID,
-  //     message,
-  //     continueSession: false,
-  //     msisdn
-  //   };
-  // }
+  
 
   /**
    * Handle contest selection
@@ -1242,260 +1260,7 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
     cache.del(sessionID);
   }
 
-  /**
- * Handle vote confirmation and payment initiation
- * UPDATED: Now uses Paystack for payment instead of Arkesel
- */
-// async handleVoteConfirmation(userInput, sessionData, requestData) {
-//   const prisma = require('../config/database');
-//   const PaymentService = require('./payment.service');
-
-//   if (userInput === '1') {
-//     try {
-//       console.log('✅ User confirmed vote. Creating vote record...');
-
-//       // Create vote record in database
-//       const vote = await prisma.vote.create({
-//         data: {
-//           contestantId: sessionData.contestant.id,
-//           contestId: sessionData.contest.id,
-//           voteCount: sessionData.voteCount || 1,
-//           voterPhone: sessionData.phoneNumber,
-//           status: 'PENDING',
-//           voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
-//         },
-//       });
-
-//       console.log('📝 Vote created:', vote.id);
-
-//       // Calculate amount
-//       const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
-
-//       // ✨ NEW: Use Paystack for payment instead of Arkesel
-//       try {
-//         console.log('💳 Initiating Paystack payment for USSD vote...');
-        
-//         const paymentResult = await PaymentService.initializePaystackPayment(
-//           vote.id,
-//           sessionData.phoneNumber
-//         );
-
-//         console.log('✅ Paystack payment initialized:', paymentResult.reference);
-
-//         // Update session
-//         sessionData.step = 'PAYMENT_INITIATED';
-//         sessionData.voteId = vote.id;
-//         sessionData.paymentReference = paymentResult.reference;
-//         sessionData.paymentUrl = paymentResult.authorizationUrl;
-
-//         // Return success message with instructions
-//         return {
-//           userID: requestData.userID,
-//           sessionID: requestData.sessionID,
-//           message: 
-//             `Payment Initiated!\n\n` +
-//             `Amount: GHS ${amount.toFixed(2)}\n` +
-//             `Reference: ${paymentResult.reference}\n\n` +
-//             `You will receive a payment prompt on your phone shortly.\n\n` +
-//             `Please approve the payment to complete your vote.\n\n` +
-//             `Thank you!`,
-//           continueSession: false, // End USSD session
-//           msisdn: requestData.msisdn,
-//         };
-
-//       } catch (paymentError) {
-//         console.error('❌ Payment initiation failed:', paymentError);
-
-//         // Delete the vote if payment fails
-//         await prisma.vote.delete({ where: { id: vote.id } });
-
-//         return {
-//           userID: requestData.userID,
-//           sessionID: requestData.sessionID,
-//           message: 
-//             `Payment Error\n\n` +
-//             `Unable to initiate payment at this time.\n\n` +
-//             `Please try again later or vote via our website.\n\n` +
-//             `Dial *928*928# to try again.`,
-//           continueSession: false,
-//           msisdn: requestData.msisdn,
-//         };
-//       }
-
-//     } catch (error) {
-//       console.error('❌ Vote creation failed:', error);
-
-//       return {
-//         userID: requestData.userID,
-//         sessionID: requestData.sessionID,
-//         message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
-//         continueSession: false,
-//         msisdn: requestData.msisdn,
-//       };
-//     }
-
-//   } else if (userInput === '0') {
-//     // Cancel
-//     this.sessions.delete(requestData.sessionID);
-//     return {
-//       userID: requestData.userID,
-//       sessionID: requestData.sessionID,
-//       message: 'Vote cancelled. Thank you!',
-//       continueSession: false,
-//       msisdn: requestData.msisdn,
-//     };
-
-//   } else {
-//     // Invalid input
-//     return {
-//       userID: requestData.userID,
-//       sessionID: requestData.sessionID,
-//       message: 
-//         `Invalid option.\n\n` +
-//         `${sessionData.confirmationMessage}\n\n` +
-//         `1. Confirm\n` +
-//         `0. Cancel`,
-//       continueSession: true,
-//       msisdn: requestData.msisdn,
-//     };
-//   }
-// }
-
-// Update the handleVoteConfirmation method in your arkesel.service.js
-
-/**
- * Handle vote confirmation and payment initiation
- * UPDATED: Now uses AppsNmobile for USSD payment instead of Paystack
- */
-// async handleVoteConfirmation(userInput, sessionData, requestData) {
-//   const prisma = require('../config/database');
-//   const PaymentService = require('./payment.service');
-
-//   if (userInput === '1') {
-//     try {
-//       console.log('✅ User confirmed vote. Creating vote record...');
-
-//       // Create vote record in database
-//       const vote = await prisma.vote.create({
-//         data: {
-//           contestantId: sessionData.contestant.id,
-//           contestId: sessionData.contest.id,
-//           voteCount: sessionData.voteCount || 1,
-//           voterPhone: sessionData.phoneNumber,
-//           status: 'PENDING',
-//           voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
-//         },
-//       });
-
-//       console.log('📝 Vote created:', vote.id);
-
-//       // Calculate amount
-//       const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
-
-//       // 🆕 NEW: Use AppsNmobile for USSD payment
-//       try {
-//         console.log('💳 Initiating AppsNmobile payment for USSD vote...');
-        
-//         // Use the new USSD payment method
-//         const paymentResult = await PaymentService.initializeUSSDPayment(
-//           vote.id,
-//           sessionData.phoneNumber
-//         );
-
-//         console.log('✅ AppsNmobile payment initialized:', paymentResult.reference);
-
-//         // Update session
-//         sessionData.step = 'PAYMENT_INITIATED';
-//         sessionData.voteId = vote.id;
-//         sessionData.paymentReference = paymentResult.reference;
-
-//         // Return success message with instructions
-//         return {
-//           userID: requestData.userID,
-//           sessionID: requestData.sessionID,
-//           message: 
-//             `Vote Recorded!\n\n` +
-//             `Contestant: ${sessionData.contestant.name}\n` +
-//             `Votes: ${sessionData.voteCount || 1}\n` +
-//             `Amount: GHS ${amount.toFixed(2)}\n\n` +
-//             `💰 PAYMENT PROMPT\n` +
-//             `Please approve the payment on your ${paymentResult.network} phone now.\n\n` +
-//             `Your vote will be counted once payment is approved.\n\n` +
-//             `Ref: ${paymentResult.reference.substring(0, 20)}`,
-//           continueSession: false, // End USSD session
-//           msisdn: requestData.msisdn,
-//         };
-
-//       } catch (paymentError) {
-//         console.error('❌ Payment initiation failed:', paymentError);
-
-//         // Delete the vote if payment fails
-//         await prisma.vote.delete({ where: { id: vote.id } });
-
-//         return {
-//           userID: requestData.userID,
-//           sessionID: requestData.sessionID,
-//           message: 
-//             `Payment Error\n\n` +
-//             `Unable to initiate payment.\n` +
-//             `${paymentError.message}\n\n` +
-//             `Please try again later.\n\n` +
-//             `Dial *928*928# to retry.`,
-//           continueSession: false,
-//           msisdn: requestData.msisdn,
-//         };
-//       }
-
-//     } catch (error) {
-//       console.error('❌ Vote creation failed:', error);
-
-//       return {
-//         userID: requestData.userID,
-//         sessionID: requestData.sessionID,
-//         message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
-//         continueSession: false,
-//         msisdn: requestData.msisdn,
-//       };
-//     }
-
-//   } else if (userInput === '0') {
-//     // Cancel
-//     this.sessions.delete(requestData.sessionID);
-//     return {
-//       userID: requestData.userID,
-//       sessionID: requestData.sessionID,
-//       message: 'Vote cancelled. Thank you!',
-//       continueSession: false,
-//       msisdn: requestData.msisdn,
-//     };
-
-//   } else {
-//     // Invalid input
-//     return {
-//       userID: requestData.userID,
-//       sessionID: requestData.sessionID,
-//       message: 
-//         `Invalid option.\n\n` +
-//         `${sessionData.confirmationMessage}\n\n` +
-//         `1. Confirm\n` +
-//         `0. Cancel`,
-//       continueSession: true,
-//       msisdn: requestData.msisdn,
-//     };
-//   }
-// }
-
-/**
- * ============================================================================
- * REPLACE THIS METHOD in your existing arkesel.service.js
- * ============================================================================
- * 
- * Find the handleVoteConfirmation method (around line 1100-1216)
- * and REPLACE it with this version
- * 
- * This is the ONLY change needed in arkesel.service.js
- */
-
+ 
 /**
  * Handle vote confirmation and payment initiation
  * UPDATED: Uses AppsNmobile instead of Arkesel payment API
