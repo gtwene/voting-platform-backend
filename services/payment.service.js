@@ -172,17 +172,17 @@ class PaymentService {
         //console.log('🔄 Background thread started for payment:', reference);
         
       
-        if (network === 'MTN') {
-         const delay = 3500;
-          console.log(`⏳ MTN detected - waiting ${delay}ms to ensure USSD session closes...`);
-          console.log('💡 This delay allows MTN to send prompt directly to user screen instead of approvals menu');
-          await new Promise(resolve => setTimeout(resolve, delay));
-        } else {
-          // other networks
-          const delay = 2000; 
-          console.log(`⏳ ${network} detected - waiting ${delay}ms...`);
-          await new Promise(resolve => setTimeout(resolve, delay));
-        }
+        // if (network === 'MTN') {
+        //  const delay = 3500;
+        //   console.log(`⏳ MTN detected - waiting ${delay}ms to ensure USSD session closes...`);
+        //   console.log('💡 This delay allows MTN to send prompt directly to user screen instead of approvals menu');
+        //   await new Promise(resolve => setTimeout(resolve, delay));
+        // } else {
+        //   // other networks
+        //   const delay = 2000; 
+        //   console.log(`⏳ ${network} detected - waiting ${delay}ms...`);
+        //   await new Promise(resolve => setTimeout(resolve, delay));
+        // }
 
         // AppsNmobile
         //console.log('📤 Sending payment request to AppsNmobile...');

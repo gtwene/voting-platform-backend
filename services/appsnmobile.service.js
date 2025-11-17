@@ -154,7 +154,7 @@ class AppsNmobileService {
           'Authorization': `${this.clientKey}:${signature}`,
           'Content-Type': 'application/json',
         },
-        timeout: network === 'MTN' ? 45000 : 30000,
+        timeout: 45000,
       };
 
       if (this.httpsAgent) {

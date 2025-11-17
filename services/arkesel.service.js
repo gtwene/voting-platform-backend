@@ -1,6 +1,7 @@
 const axios = require('axios');
 const cache = require('memory-cache');
 const prisma = require('../config/database');
+const appsnmobileService = require('./appsnmobile.service');
 
 /**
  * Arkesel USSD Service
@@ -61,25 +62,25 @@ class ArkeselService {
       switch (lastResponse.level) {
         case 1:
           return this.handleMainMenu(sessionID, userID, msisdn, userData, network, userResponseTracker);
-        
+
         case 2:
           return this.handleContestSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
+
         case 3:
           return this.handleContestantSelection(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
+
         case 4:
           return this.handleAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
+
         case 10: // Code entry level
           return this.handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker);
-        
+
         case 11: // Code confirmation level
           return this.handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
+
         case 12: // Code amount entry level
           return this.handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse);
-        
+
         default:
           return this.errorResponse(userID, sessionID, msisdn);
       }
@@ -102,7 +103,7 @@ class ArkeselService {
       "2. Browse Contests\n" +
       "3. Check Vote Status\n" +
       "4. Help";
-    
+
     const continueSession = true;
 
     const currentState = {
@@ -222,7 +223,7 @@ class ArkeselService {
 
   //   // Clean and validate code format
   //   const code = userData.trim().toUpperCase();
-    
+
   //   // Basic validation - codes should be alphanumeric, 3-10 characters
   //   if (!/^[A-Z0-9]{3,10}$/i.test(code)) {
   //     const message = "Invalid code format.\n" +
@@ -369,7 +370,7 @@ class ArkeselService {
   //     };
   //   } catch (error) {
   //     console.error('Code entry error:', error);
-      
+
   //     const message = "An error occurred.\n" +
   //       "Please try again.\n\n" +
   //       "1. Try Again\n" +
@@ -406,7 +407,7 @@ class ArkeselService {
 
     // Clean and validate code format
     const code = userData.trim().toUpperCase();
-    
+
     // Basic validation - codes should be alphanumeric, 3-10 characters
     if (!/^[A-Z0-9]{3,10}$/i.test(code)) {
       const message = "Invalid code format.\n" +
@@ -559,7 +560,7 @@ class ArkeselService {
       };
     } catch (error) {
       console.error('❌ Code entry error:', error);
-      
+
       const message = "An error occurred.\n" +
         "Please try again.\n\n" +
         "1. Try Again\n" +
@@ -650,232 +651,246 @@ class ArkeselService {
     };
   }
 
- 
+
   /**
  * Handle code amount entry and initiate payment
  */
-// async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-//   if (userData === '0') {
-//     // Cancel - back to main menu
-//     return this.handleNewSession(sessionID, msisdn, userID, network);
-//   }
+  // async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+  //   if (userData === '0') {
+  //     // Cancel - back to main menu
+  //     return this.handleNewSession(sessionID, msisdn, userID, network);
+  //   }
 
-//   const voteCount = parseInt(userData);
+  //   const voteCount = parseInt(userData);
 
-//   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-//     const message = `Invalid number of votes.\n` +
-//       `Please enter 1-100.\n\n` +
-//       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
-//       `0. Cancel`;
+  //   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
+  //     const message = `Invalid number of votes.\n` +
+  //       `Please enter 1-100.\n\n` +
+  //       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
+  //       `0. Cancel`;
 
-//     return {
-//       userID,
-//       sessionID,
-//       message,
-//       continueSession: true,
-//       msisdn
-//     };
-//   }
+  //     return {
+  //       userID,
+  //       sessionID,
+  //       message,
+  //       continueSession: true,
+  //       msisdn
+  //     };
+  //   }
 
-//   const amount = lastResponse.votePrice * voteCount;
+  //   const amount = lastResponse.votePrice * voteCount;
 
-//   // Store vote details for payment processing
-//   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-  
-//   cache.put(uniqueRef, {
-//     msisdn,
-//     amount,
-//     network,
-//     contestId: lastResponse.contestId,
-//     contestTitle: lastResponse.contestTitle,
-//     categoryId: lastResponse.categoryId,
-//     categoryName: lastResponse.categoryName,
-//     contestantId: lastResponse.contestantId,
-//     contestantName: lastResponse.contestantName,
-//     contestantCode: lastResponse.contestantCode,
-//     voteCount,
-//     sessionID,
-//     method: 'code-entry',
-//   }, 600000);
+  //   // Store vote details for payment processing
+  //   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
 
-//   const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
-//     `Voting for: ${lastResponse.contestantName}\n` +
-//     `Contest: ${lastResponse.contestTitle}\n` +
-//     `Category: ${lastResponse.categoryName}\n` +
-//     `Votes: ${voteCount}\n` +
-//     `Total: GHS ${amount.toFixed(2)}\n\n` +
-//     `Approve on your phone.\n` +
-//     `Ref: ${uniqueRef.substring(0, 12)}...`;
+  //   cache.put(uniqueRef, {
+  //     msisdn,
+  //     amount,
+  //     network,
+  //     contestId: lastResponse.contestId,
+  //     contestTitle: lastResponse.contestTitle,
+  //     categoryId: lastResponse.categoryId,
+  //     categoryName: lastResponse.categoryName,
+  //     contestantId: lastResponse.contestantId,
+  //     contestantName: lastResponse.contestantName,
+  //     contestantCode: lastResponse.contestantCode,
+  //     voteCount,
+  //     sessionID,
+  //     method: 'code-entry',
+  //   }, 600000);
 
-//   // ✨ Initiate payment after a short delay (fire and forget)
-//   (async () => {
-//     try {
-//       // Wait 1.5-2 seconds to let user see the message
-//       await new Promise(resolve => setTimeout(resolve, 2500)); // or 2000 for 2 seconds
+  //   const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
+  //     `Voting for: ${lastResponse.contestantName}\n` +
+  //     `Contest: ${lastResponse.contestTitle}\n` +
+  //     `Category: ${lastResponse.categoryName}\n` +
+  //     `Votes: ${voteCount}\n` +
+  //     `Total: GHS ${amount.toFixed(2)}\n\n` +
+  //     `Approve on your phone.\n` +
+  //     `Ref: ${uniqueRef.substring(0, 12)}...`;
+
+  //   // ✨ Initiate payment after a short delay (fire and forget)
+  //   (async () => {
+  //     try {
+  //       // Wait 1.5-2 seconds to let user see the message
+  //       await new Promise(resolve => setTimeout(resolve, 2500)); // or 2000 for 2 seconds
+
+  //       console.log('💳 Initiating payment after delay...');
+  //       await this.initiatePayment(msisdn, amount, network, uniqueRef);
+  //       console.log('✅ Payment initiated');
+  //     } catch (err) {
+  //       console.error('Payment initiation error:', err);
+  //     }
+  //   })();
+
+  //   // Return immediately to show message and end session
+  //   return {
+  //     userID,
+  //     sessionID,
+  //     message,
+  //     continueSession: false,
+  //     msisdn
+  //   };
+  // }
+
+
+  async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+    if (userData === '0') {
+
+      return this.handleNewSession(sessionID, msisdn, userID, network);
+    }
+
+    const voteCount = parseInt(userData);
+
+    if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
+      const message = `Invalid number of votes.\n` +
+        `Please enter 1-100.\n\n` +
+        `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
+        `0. Cancel`;
+
+      return {
+        userID,
+        sessionID,
+        message,
+        continueSession: true,
+        msisdn
+      };
+    }
+
+    const amount = lastResponse.votePrice * voteCount;
+
+    // Store vote details for payment processing -- Godfrey
+    const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+    cache.put(uniqueRef, {
+      msisdn,
+      amount,
+      network,
+      contestId: lastResponse.contestId,
+      contestTitle: lastResponse.contestTitle,
+      categoryId: lastResponse.categoryId,
+      categoryName: lastResponse.categoryName,
+      contestantId: lastResponse.contestantId,
+      contestantName: lastResponse.contestantName,
+      contestantCode: lastResponse.contestantCode,
+      voteCount,
+      sessionID,
+      method: 'code-entry',
+    }, 600000);
+
+    const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
+      `Voting for: ${lastResponse.contestantName}\n` +
+      `Contest: ${lastResponse.contestTitle}\n` +
+      `Category: ${lastResponse.categoryName}\n` +
+      `Votes: ${voteCount}\n` +
+      `Total: GHS ${amount.toFixed(2)}\n\n` +
+      `Approve on your phone.\n` +
+      `Ref: ${uniqueRef.substring(0, 12)}...`;
+
+    // MTN 4G->3G NETWORK SWITCH -- Godfrey
+    (async () => {
+      try {
+
       
-//       console.log('💳 Initiating payment after delay...');
-//       await this.initiatePayment(msisdn, amount, network, uniqueRef);
-//       console.log('✅ Payment initiated');
-//     } catch (err) {
-//       console.error('Payment initiation error:', err);
-//     }
-//   })();
 
-//   // Return immediately to show message and end session
-//   return {
-//     userID,
-//     sessionID,
-//     message,
-//     continueSession: false,
-//     msisdn
-//   };
-// }
+        const delay = network === 'MTN' ? 3500 : 2000;
+        console.log(`⏳ Waiting ${delay}ms for USSD session closure (${network})...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
 
+        console.log('💳 Initiating payment after delay...');
+        // await this.initiatePayment(msisdn, amount, network, uniqueRef);
+        // await this.initiatePayment({
+        //   phoneNumber: msisdn,
+        //   amount: amount,
+        //   reference: uniqueRef,
+        //   description: `Vote ${lastResponse.contestantName}`
+        // });
+          await appsnmobileService.initiatePayment({
+          phoneNumber: msisdn,
+          amount: amount,
+          reference: uniqueRef,
+          description: `Vote ${lastResponse.contestantName}`
+        });
+        console.log('✅ Payment initiated');
+      } catch (err) {
+        console.error('❌ Payment initiation error:', err);
+      }
+    })();
 
-async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-  if (userData === '0') {
-    
-    return this.handleNewSession(sessionID, msisdn, userID, network);
-  }
-
-  const voteCount = parseInt(userData);
-
-  if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-    const message = `Invalid number of votes.\n` +
-      `Please enter 1-100.\n\n` +
-      `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
-      `0. Cancel`;
 
     return {
       userID,
       sessionID,
       message,
-      continueSession: true,
+      continueSession: false,
       msisdn
     };
   }
 
-  const amount = lastResponse.votePrice * voteCount;
+  // async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+  //   if (userData === '0') {
+  //     return this.handleNewSession(sessionID, msisdn, userID, network);
+  //   }
 
-  // Store vote details for payment processing -- Godfrey
-  const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-  
-  cache.put(uniqueRef, {
-    msisdn,
-    amount,
-    network,
-    contestId: lastResponse.contestId,
-    contestTitle: lastResponse.contestTitle,
-    categoryId: lastResponse.categoryId,
-    categoryName: lastResponse.categoryName,
-    contestantId: lastResponse.contestantId,
-    contestantName: lastResponse.contestantName,
-    contestantCode: lastResponse.contestantCode,
-    voteCount,
-    sessionID,
-    method: 'code-entry',
-  }, 600000);
+  //   const voteCount = parseInt(userData);
+  //   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
+  //     const message = `Invalid number of votes.\nPlease enter 1-100.\n\nPrice: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n0. Cancel`;
+  //     return { userID, sessionID, message, continueSession: true, msisdn };
+  //   }
 
-  const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
-    `Voting for: ${lastResponse.contestantName}\n` +
-    `Contest: ${lastResponse.contestTitle}\n` +
-    `Category: ${lastResponse.categoryName}\n` +
-    `Votes: ${voteCount}\n` +
-    `Total: GHS ${amount.toFixed(2)}\n\n` +
-    `Approve on your phone.\n` +
-    `Ref: ${uniqueRef.substring(0, 12)}...`;
+  //   const amount = lastResponse.votePrice * voteCount;
+  //   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
 
-  // MTN 4G->3G NETWORK SWITCH -- Godfrey
-  (async () => {
-    try {
-     
-      //const delay = network === 'MTN' ? 3500 : 2000;
-      //console.log(`⏳ Waiting ${delay}ms for USSD session closure (${network})...`);
-      //await new Promise(resolve => setTimeout(resolve, delay));
-      
-      console.log('💳 Initiating payment after delay...');
-      await this.initiatePayment(msisdn, amount, network, uniqueRef);
-      console.log('✅ Payment initiated');
-    } catch (err) {
-      console.error('❌ Payment initiation error:', err);
-    }
-  })();
+  //   cache.put(uniqueRef, {
+  //     msisdn, amount, network,
+  //     contestId: lastResponse.contestId,
+  //     contestTitle: lastResponse.contestTitle,
+  //     categoryId: lastResponse.categoryId,
+  //     categoryName: lastResponse.categoryName,
+  //     contestantId: lastResponse.contestantId,
+  //     contestantName: lastResponse.contestantName,
+  //     contestantCode: lastResponse.contestantCode,
+  //     voteCount, sessionID, method: 'code-entry',
+  //   }, 600000);
 
- 
-  return {
-    userID,
-    sessionID,
-    message,
-    continueSession: false,
-    msisdn
-  };
-}
+  //   // For MTN, keep session open briefly to ensure prompt delivery
+  //   if (network === 'MTN') {
+  //     const message = `Processing payment...\n\nVoting for: ${lastResponse.contestantName}\nVotes: ${voteCount}\nAmount: GHS ${amount.toFixed(2)}\n\n⏳ Please wait...`;
 
-// async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-//   if (userData === '0') {
-//     return this.handleNewSession(sessionID, msisdn, userID, network);
-//   }
+  //     // Start payment in background but keep session open
+  //     setTimeout(async () => {
+  //       try {
+  //         await this.initiatePayment(msisdn, amount, network, uniqueRef);
+  //       } catch (err) {
+  //         console.error('Payment initiation error:', err);
+  //       }
+  //     }, 1000);
 
-//   const voteCount = parseInt(userData);
-//   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-//     const message = `Invalid number of votes.\nPlease enter 1-100.\n\nPrice: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n0. Cancel`;
-//     return { userID, sessionID, message, continueSession: true, msisdn };
-//   }
+  //     return {
+  //       userID, sessionID, message, 
+  //       continueSession: true,  // Keep session open
+  //       msisdn
+  //     };
+  //   } else {
+  //     // For other networks, end session immediately
+  //     const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\nVoting for: ${lastResponse.contestantName}\nVotes: ${voteCount}\nRef: ${uniqueRef.substring(0, 12)}...`;
 
-//   const amount = lastResponse.votePrice * voteCount;
-//   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-  
-//   cache.put(uniqueRef, {
-//     msisdn, amount, network,
-//     contestId: lastResponse.contestId,
-//     contestTitle: lastResponse.contestTitle,
-//     categoryId: lastResponse.categoryId,
-//     categoryName: lastResponse.categoryName,
-//     contestantId: lastResponse.contestantId,
-//     contestantName: lastResponse.contestantName,
-//     contestantCode: lastResponse.contestantCode,
-//     voteCount, sessionID, method: 'code-entry',
-//   }, 600000);
+  //     // Start payment in background
+  //     setTimeout(async () => {
+  //       try {
+  //         await this.initiatePayment(msisdn, amount, network, uniqueRef);
+  //       } catch (err) {
+  //         console.error('Payment initiation error:', err);
+  //       }
+  //     }, 1000);
 
-//   // For MTN, keep session open briefly to ensure prompt delivery
-//   if (network === 'MTN') {
-//     const message = `Processing payment...\n\nVoting for: ${lastResponse.contestantName}\nVotes: ${voteCount}\nAmount: GHS ${amount.toFixed(2)}\n\n⏳ Please wait...`;
-    
-//     // Start payment in background but keep session open
-//     setTimeout(async () => {
-//       try {
-//         await this.initiatePayment(msisdn, amount, network, uniqueRef);
-//       } catch (err) {
-//         console.error('Payment initiation error:', err);
-//       }
-//     }, 1000);
-    
-//     return {
-//       userID, sessionID, message, 
-//       continueSession: true,  // Keep session open
-//       msisdn
-//     };
-//   } else {
-//     // For other networks, end session immediately
-//     const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\nVoting for: ${lastResponse.contestantName}\nVotes: ${voteCount}\nRef: ${uniqueRef.substring(0, 12)}...`;
-    
-//     // Start payment in background
-//     setTimeout(async () => {
-//       try {
-//         await this.initiatePayment(msisdn, amount, network, uniqueRef);
-//       } catch (err) {
-//         console.error('Payment initiation error:', err);
-//       }
-//     }, 1000);
-    
-//     return {
-//       userID, sessionID, message, 
-//       continueSession: false,  // End session for non-MTN
-//       msisdn
-//     };
-//   }
-// }
-  
+  //     return {
+  //       userID, sessionID, message, 
+  //       continueSession: false,  // End session for non-MTN
+  //       msisdn
+  //     };
+  //   }
+  // }
+
 
   /**
    * Handle contest selection
@@ -1045,7 +1060,7 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 
     if (isNaN(amount) || amount < 1) {
       const message = "Invalid amount. Please enter a valid amount (Min: GHS 1.00):\n\n0. Cancel";
-      
+
       const currentState = {
         sessionID,
         userID,
@@ -1073,7 +1088,7 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 
     // Initiate mobile money payment
     const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    
+
     // Store payment reference in cache
     cache.put(uniqueRef, {
       msisdn,
@@ -1109,103 +1124,103 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
    * Initiate Arkesel payment
    */
 
-/**
- * Initiate payment via AppsNmobile (NOT Arkesel payment API)
- */
-/**
- * Initiate payment via AppsNmobile (NOT Arkesel payment API)
- */
-async initiatePayment(accountNumber, amount, network, merchantReference) {
-  try {
-    console.log('💳 Initiating payment via AppsNmobile...');
-    
-    // Get the payment data from cache
-    const paymentData = cache.get(merchantReference);
-    
-    if (!paymentData) {
-      throw new Error('Payment data not found in cache');
+  /**
+   * Initiate payment via AppsNmobile (NOT Arkesel payment API)
+   */
+  /**
+   * Initiate payment via AppsNmobile (NOT Arkesel payment API)
+   */
+  async initiatePayment(accountNumber, amount, network, merchantReference) {
+    try {
+      console.log('💳 Initiating payment via AppsNmobile...');
+
+      // Get the payment data from cache
+      const paymentData = cache.get(merchantReference);
+
+      if (!paymentData) {
+        throw new Error('Payment data not found in cache');
+      }
+
+      // Create a vote record first (connect to existing contest, contestant, and category)
+      const PaymentService = require('./payment.service');
+      const vote = await prisma.vote.create({
+        data: {
+          voteCount: paymentData.voteCount,
+          voterPhone: accountNumber,
+          status: 'PENDING',
+          voterName: `USSD-${accountNumber.slice(-4)}`,
+          contestant: {
+            connect: { id: paymentData.contestantId }
+          },
+          contest: {
+            connect: { id: paymentData.contestId }
+          },
+          category: {
+            connect: { id: paymentData.categoryId }
+          }
+        },
+      });
+
+      console.log('✅ Vote created:', vote.id);
+
+      // Initialize payment with AppsNmobile
+      const result = await PaymentService.initializeUSSDPayment(
+        vote.id,
+        accountNumber
+      );
+
+      console.log('✅ AppsNmobile payment initiated:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Payment initiation error:', error.message);
+      throw error;
     }
-
-    // Create a vote record first (connect to existing contest, contestant, and category)
-    const PaymentService = require('./payment.service');
-    const vote = await prisma.vote.create({
-      data: {
-        voteCount: paymentData.voteCount,
-        voterPhone: accountNumber,
-        status: 'PENDING',
-        voterName: `USSD-${accountNumber.slice(-4)}`,
-        contestant: {
-          connect: { id: paymentData.contestantId }
-        },
-        contest: {
-          connect: { id: paymentData.contestId }
-        },
-        category: {
-          connect: { id: paymentData.categoryId }
-        }
-      },
-    });
-
-    console.log('✅ Vote created:', vote.id);
-
-    // Initialize payment with AppsNmobile
-    const result = await PaymentService.initializeUSSDPayment(
-      vote.id,
-      accountNumber
-    );
-
-    console.log('✅ AppsNmobile payment initiated:', result);
-    return result;
-  } catch (error) {
-    console.error('❌ Payment initiation error:', error.message);
-    throw error;
   }
-}
 
-// async initiatePayment(accountNumber, amount, network, merchantReference) {
-//   try {
-//     console.log('💳 Initiating payment via Paystack...');
-    
-//     const paymentData = cache.get(merchantReference);
-    
-//     if (!paymentData) {
-//       throw new Error('Payment data not found in cache');
-//     }
+  // async initiatePayment(accountNumber, amount, network, merchantReference) {
+  //   try {
+  //     console.log('💳 Initiating payment via Paystack...');
 
-//     const PaymentService = require('./payment.service');
-//     const vote = await prisma.vote.create({
-//       data: {
-//         voteCount: paymentData.voteCount,
-//         voterPhone: accountNumber,
-//         status: 'PENDING',
-//         voterName: `USSD-${accountNumber.slice(-4)}`,
-//         contestant: {
-//           connect: { id: paymentData.contestantId }
-//         },
-//         contest: {
-//           connect: { id: paymentData.contestId }
-//         },
-//         category: {
-//           connect: { id: paymentData.categoryId }
-//         }
-//       },
-//     });
+  //     const paymentData = cache.get(merchantReference);
 
-//     console.log('✅ Vote created:', vote.id);
+  //     if (!paymentData) {
+  //       throw new Error('Payment data not found in cache');
+  //     }
 
-//     // ✨ Use direct mobile money charge (no checkout page)
-//     const result = await PaymentService.initializePaystackMobileMoneyCharge(
-//       vote.id,
-//       accountNumber
-//     );
+  //     const PaymentService = require('./payment.service');
+  //     const vote = await prisma.vote.create({
+  //       data: {
+  //         voteCount: paymentData.voteCount,
+  //         voterPhone: accountNumber,
+  //         status: 'PENDING',
+  //         voterName: `USSD-${accountNumber.slice(-4)}`,
+  //         contestant: {
+  //           connect: { id: paymentData.contestantId }
+  //         },
+  //         contest: {
+  //           connect: { id: paymentData.contestId }
+  //         },
+  //         category: {
+  //           connect: { id: paymentData.categoryId }
+  //         }
+  //       },
+  //     });
 
-//     console.log('✅ Paystack mobile money charge initiated:', result);
-//     return result;
-//   } catch (error) {
-//     console.error('❌ Payment initiation error:', error.message);
-//     throw error;
-//   }
-// }
+  //     console.log('✅ Vote created:', vote.id);
+
+  //     // ✨ Use direct mobile money charge (no checkout page)
+  //     const result = await PaymentService.initializePaystackMobileMoneyCharge(
+  //       vote.id,
+  //       accountNumber
+  //     );
+
+  //     console.log('✅ Paystack mobile money charge initiated:', result);
+  //     return result;
+  //   } catch (error) {
+  //     console.error('❌ Payment initiation error:', error.message);
+  //     throw error;
+  //   }
+  // }
 
   /**
    * Verify Arkesel payment
@@ -1259,19 +1274,19 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
    */
   formatPhoneNumber(phoneNumber) {
     const cleaned = phoneNumber.replace(/[\s\-\(\)]/g, '');
-    
+
     if (cleaned.startsWith('0')) {
       return `233${cleaned.substring(1)}`;
     }
-    
+
     if (cleaned.startsWith('233')) {
       return cleaned;
     }
-    
+
     if (cleaned.startsWith('+233')) {
       return cleaned.substring(1);
     }
-    
+
     return `233${cleaned}`;
   }
 
@@ -1320,136 +1335,136 @@ async initiatePayment(accountNumber, amount, network, merchantReference) {
     cache.del(sessionID);
   }
 
- 
-/**
- * Handle vote confirmation and payment initiation
- * UPDATED: Uses AppsNmobile instead of Arkesel payment API
- */
-async handleVoteConfirmation(userInput, sessionData, requestData) {
-  const prisma = require('../config/database');
-  const PaymentService = require('./payment.service');
 
-  if (userInput === '1') {
-    try {
-      console.log('✅ User confirmed vote. Creating vote record...');
+  /**
+   * Handle vote confirmation and payment initiation
+   * UPDATED: Uses AppsNmobile instead of Arkesel payment API
+   */
+  async handleVoteConfirmation(userInput, sessionData, requestData) {
+    const prisma = require('../config/database');
+    const PaymentService = require('./payment.service');
 
-      // Create vote record in database
-      const vote = await prisma.vote.create({
-        data: {
-          contestantId: sessionData.contestant.id,
-          contestId: sessionData.contest.id,
-          voteCount: sessionData.voteCount || 1,
-          voterPhone: sessionData.phoneNumber,
-          status: 'PENDING',
-          voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
-        },
-      });
-
-      console.log('📝 Vote created:', vote.id);
-
-      // Calculate amount
-      const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
-
-      // 🆕 CHANGED: Use AppsNmobile instead of Arkesel payment API
+    if (userInput === '1') {
       try {
-        console.log('💳 Initiating AppsNmobile payment for USSD vote...');
-        
-        // Call the new USSD payment method
-        const paymentResult = await PaymentService.initializeUSSDPayment(
-  vote.id,
-  sessionData.phoneNumber
-);
-        // const paymentResult = await PaymentService.initializeUSSDPayment(
-        //   vote.id,
-        //   sessionData.phoneNumber
-        // );
+        console.log('✅ User confirmed vote. Creating vote record...');
 
-        console.log('✅ AppsNmobile payment initialized:', paymentResult.reference);
+        // Create vote record in database
+        const vote = await prisma.vote.create({
+          data: {
+            contestantId: sessionData.contestant.id,
+            contestId: sessionData.contest.id,
+            voteCount: sessionData.voteCount || 1,
+            voterPhone: sessionData.phoneNumber,
+            status: 'PENDING',
+            voterName: `USSD-${sessionData.phoneNumber.slice(-4)}`,
+          },
+        });
 
-        // Update session
-        sessionData.step = 'PAYMENT_INITIATED';
-        sessionData.voteId = vote.id;
-        sessionData.paymentReference = paymentResult.reference;
+        console.log('📝 Vote created:', vote.id);
 
-        // Return success message with instructions
+        // Calculate amount
+        const amount = sessionData.contest.votePrice * (sessionData.voteCount || 1);
+
+        // 🆕 CHANGED: Use AppsNmobile instead of Arkesel payment API
+        try {
+          console.log('💳 Initiating AppsNmobile payment for USSD vote...');
+
+          // Call the new USSD payment method
+          const paymentResult = await PaymentService.initializeUSSDPayment(
+            vote.id,
+            sessionData.phoneNumber
+          );
+          // const paymentResult = await PaymentService.initializeUSSDPayment(
+          //   vote.id,
+          //   sessionData.phoneNumber
+          // );
+
+          console.log('✅ AppsNmobile payment initialized:', paymentResult.reference);
+
+          // Update session
+          sessionData.step = 'PAYMENT_INITIATED';
+          sessionData.voteId = vote.id;
+          sessionData.paymentReference = paymentResult.reference;
+
+          // Return success message with instructions
+          return {
+            userID: requestData.userID,
+            sessionID: requestData.sessionID,
+            message:
+              `Vote Recorded!\n\n` +
+              `Contestant: ${sessionData.contestant.name}\n` +
+              `Votes: ${sessionData.voteCount || 1}\n` +
+              `Amount: GHS ${amount.toFixed(2)}\n\n` +
+              `💰 PAYMENT PROMPT\n` +
+              `Please approve the payment on your ${paymentResult.network} phone now.\n\n` +
+              `Your vote will be counted after payment approval.\n\n` +
+              `Thank you!`,
+            continueSession: false, // End USSD session
+            msisdn: requestData.msisdn,
+          };
+
+        } catch (paymentError) {
+          console.error('❌ Payment initiation failed:', paymentError);
+
+          // Delete the vote if payment fails
+          await prisma.vote.delete({ where: { id: vote.id } });
+
+          return {
+            userID: requestData.userID,
+            sessionID: requestData.sessionID,
+            message:
+              `Payment Error\n\n` +
+              `Unable to initiate payment.\n` +
+              `${paymentError.message}\n\n` +
+              `Please try again.\n\n` +
+              `Dial *928*928# to retry.`,
+            continueSession: false,
+            msisdn: requestData.msisdn,
+          };
+        }
+
+      } catch (error) {
+        console.error('❌ Vote creation failed:', error);
+
         return {
           userID: requestData.userID,
           sessionID: requestData.sessionID,
-          message: 
-            `Vote Recorded!\n\n` +
-            `Contestant: ${sessionData.contestant.name}\n` +
-            `Votes: ${sessionData.voteCount || 1}\n` +
-            `Amount: GHS ${amount.toFixed(2)}\n\n` +
-            `💰 PAYMENT PROMPT\n` +
-            `Please approve the payment on your ${paymentResult.network} phone now.\n\n` +
-            `Your vote will be counted after payment approval.\n\n` +
-            `Thank you!`,
-          continueSession: false, // End USSD session
-          msisdn: requestData.msisdn,
-        };
-
-      } catch (paymentError) {
-        console.error('❌ Payment initiation failed:', paymentError);
-
-        // Delete the vote if payment fails
-        await prisma.vote.delete({ where: { id: vote.id } });
-
-        return {
-          userID: requestData.userID,
-          sessionID: requestData.sessionID,
-          message: 
-            `Payment Error\n\n` +
-            `Unable to initiate payment.\n` +
-            `${paymentError.message}\n\n` +
-            `Please try again.\n\n` +
-            `Dial *928*928# to retry.`,
+          message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
           continueSession: false,
           msisdn: requestData.msisdn,
         };
       }
 
-    } catch (error) {
-      console.error('❌ Vote creation failed:', error);
-
+    } else if (userInput === '0') {
+      // Cancel
+      this.sessions.delete(requestData.sessionID);
       return {
         userID: requestData.userID,
         sessionID: requestData.sessionID,
-        message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
+        message: 'Vote cancelled. Thank you!',
         continueSession: false,
         msisdn: requestData.msisdn,
       };
+
+    } else {
+      // Invalid input
+      return {
+        userID: requestData.userID,
+        sessionID: requestData.sessionID,
+        message:
+          `Invalid option.\n\n` +
+          `${sessionData.confirmationMessage}\n\n` +
+          `1. Confirm\n` +
+          `0. Cancel`,
+        continueSession: true,
+        msisdn: requestData.msisdn,
+      };
     }
-
-  } else if (userInput === '0') {
-    // Cancel
-    this.sessions.delete(requestData.sessionID);
-    return {
-      userID: requestData.userID,
-      sessionID: requestData.sessionID,
-      message: 'Vote cancelled. Thank you!',
-      continueSession: false,
-      msisdn: requestData.msisdn,
-    };
-
-  } else {
-    // Invalid input
-    return {
-      userID: requestData.userID,
-      sessionID: requestData.sessionID,
-      message: 
-        `Invalid option.\n\n` +
-        `${sessionData.confirmationMessage}\n\n` +
-        `1. Confirm\n` +
-        `0. Cancel`,
-      continueSession: true,
-      msisdn: requestData.msisdn,
-    };
   }
-}
 
-// ============================================================================
-// END - This is the ONLY method that needs to change in arkesel.service.js
-// ============================================================================
+  // ============================================================================
+  // END - This is the ONLY method that needs to change in arkesel.service.js
+  // ============================================================================
 
 }
 
