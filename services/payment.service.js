@@ -169,14 +169,14 @@ class PaymentService {
 
     setImmediate(async () => {
       try {
-        console.log('🔄 Background thread started for payment:', reference);
+        //console.log('🔄 Background thread started for payment:', reference);
         
       
         if (network === 'MTN') {
-         // const delay = 5000 + Math.floor(Math.random() * 3000);
+         const delay = 3500;
           console.log(`⏳ MTN detected - waiting ${delay}ms to ensure USSD session closes...`);
           console.log('💡 This delay allows MTN to send prompt directly to user screen instead of approvals menu');
-          //await new Promise(resolve => setTimeout(resolve, delay));
+          await new Promise(resolve => setTimeout(resolve, delay));
         } else {
           // other networks
           const delay = 2000; 
