@@ -119,7 +119,7 @@ class PaymentService {
 
 
   /**
-   * 🔥 MTN FIX: Longer delay strategy to ensure USSD session fully closes
+   *  MTN FIX: Longer delay strategy to ensure USSD session fully closes
    * MTN requires the session to be completely terminated before sending prompt
    * 
    * @param {String} voteId - Vote ID
@@ -129,7 +129,7 @@ class PaymentService {
   static async initializeUSSDPayment(voteId, phoneNumber) {
     console.log('🆕 Initializing USSD payment with AppsNmobile...');
     
-    // ========== SYNC: Obtain all necessary parameters ==========
+    
     const vote = await prisma.vote.findUnique({
       where: { id: voteId },
       include: {
@@ -145,7 +145,7 @@ class PaymentService {
     const reference = `USSD-${Date.now()}-${voteId.substring(0, 8)}`;
     const network = AppsNmobileService.detectNetwork(phoneNumber);
 
-    // Create payment record immediately
+  
     const payment = await prisma.payment.create({
       data: {
         voteId,
@@ -166,28 +166,26 @@ class PaymentService {
       },
     });
 
-    // ========== ASYNC: Start Background Thread ==========
+
     setImmediate(async () => {
       try {
         console.log('🔄 Background thread started for payment:', reference);
         
-        // 🔥 CRITICAL MTN FIX: Longer delay to ensure USSD fully closes
-        // MTN needs 5-8 seconds for the session to completely terminate
-        // before they can send the payment prompt to the user's screen
+      
         if (network === 'MTN') {
-          const delay = 5000 + Math.floor(Math.random() * 3000); // 5-8 seconds
+          const delay = 5000 + Math.floor(Math.random() * 3000);
           console.log(`⏳ MTN detected - waiting ${delay}ms to ensure USSD session closes...`);
           console.log('💡 This delay allows MTN to send prompt directly to user screen instead of approvals menu');
           await new Promise(resolve => setTimeout(resolve, delay));
         } else {
-          // For other networks, shorter delay is fine
-          const delay = 2000 + Math.floor(Math.random() * 1000); // 2-3 seconds
+          // other networks
+          const delay = 2000 + Math.floor(Math.random() * 1000); 
           console.log(`⏳ ${network} detected - waiting ${delay}ms...`);
           await new Promise(resolve => setTimeout(resolve, delay));
         }
 
-        // Send payment request to AppsNmobile
-        console.log('📤 Sending payment request to AppsNmobile...');
+        // AppsNmobile
+        //console.log('📤 Sending payment request to AppsNmobile...');
         const paymentResult = await AppsNmobileService.initiatePayment({
           phoneNumber: phoneNumber,
           amount: amount,
@@ -195,7 +193,7 @@ class PaymentService {
           description: `Vote ${vote.contestant.name}`,
         });
 
-        // Update payment with API response
+        // Update payment with API response -- Godfrey
         await prisma.payment.update({
           where: { id: payment.id },
           data: {
@@ -210,7 +208,7 @@ class PaymentService {
 
         console.log('✅ Background payment request completed:', paymentResult.success);
 
-        // Send network-specific SMS
+        
         try {
           const formattedPhone = AppsNmobileService.formatPhoneNumber(phoneNumber);
           
@@ -268,8 +266,8 @@ class PaymentService {
       }
     });
 
-    // ========== SYNC: Return Immediate Response ==========
-    console.log('✅ Returning immediate response - USSD session will end');
+    
+    //console.log('✅ Returning immediate response - USSD session will end');
     
     return {
       paymentId: payment.id,

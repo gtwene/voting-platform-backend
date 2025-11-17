@@ -2,36 +2,31 @@ const axios = require('axios');
 const crypto = require('crypto');
 const { HttpsProxyAgent } = require('https-proxy-agent');
 
-/**
- * AppsNmobile Orchard API Service
- * Handles Mobile Money payments for USSD voting
- * 
- * 🔥 DIAGNOSTIC VERSION - Added extensive logging
- */
+
 class AppsNmobileService {
   constructor() {
-    // Get credentials from environment
+  
     this.clientKey = process.env.APPSNMOBILE_CLIENT_KEY;
     this.secretKey = process.env.APPSNMOBILE_SECRET_KEY;
     this.serviceId = process.env.APPSNMOBILE_SERVICE_ID;
     this.baseUrl = process.env.APPSNMOBILE_BASE_URL;
     this.callbackUrl = process.env.APPSNMOBILE_CALLBACK_URL;
     
-    // Setup proxy for static IP
+ 
     this.proxyUrl = process.env.QUOTAGUARDSTATIC_URL;
     if (this.proxyUrl) {
       this.httpsAgent = new HttpsProxyAgent(this.proxyUrl);
     } else {
-      console.warn('⚠️ No proxy configured - requests will use dynamic IP');
+      console.warn(' No proxy configured - requests will use dynamic IP');
     }
     
-    // Validate required credentials
+ 
     if (!this.clientKey || !this.secretKey || !this.serviceId) {
-      console.warn('⚠️ AppsNmobile credentials not configured in environment variables');
+      console.warn(' AppsNmobile credentials not configured in environment variables');
     }
     
-    // 🔍 DIAGNOSTIC: Log configuration (masked)
-    console.log('📋 AppsNmobile Configuration:');
+    
+    console.log(' AppsNmobile Configuration:');
     console.log(`  - Client Key: ${this.clientKey ? this.clientKey.substring(0, 10) + '...' : 'MISSING'}`);
     console.log(`  - Service ID: ${this.serviceId || 'MISSING'}`);
     console.log(`  - Base URL: ${this.baseUrl || 'MISSING'}`);
@@ -39,9 +34,7 @@ class AppsNmobileService {
     console.log(`  - Proxy: ${this.proxyUrl ? 'Enabled' : 'Disabled'}`);
   }
 
-  /**
-   * Generate HMAC signature for API authentication
-   */
+  
   generateSignature(payload) {
     const jsonPayload = JSON.stringify(payload);
     const hmac = crypto.createHmac('sha256', this.secretKey);
@@ -49,9 +42,7 @@ class AppsNmobileService {
     return hmac.digest('hex');
   }
 
-  /**
-   * Get current timestamp in required format (UTC)
-   */
+
   getCurrentTimestamp() {
     const now = new Date();
     const year = now.getUTCFullYear();
@@ -64,9 +55,7 @@ class AppsNmobileService {
     return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
   }
 
-  /**
-   * Format phone number for Ghana mobile networks
-   */
+
   formatPhoneNumber(phoneNumber) {
     const cleaned = phoneNumber.replace(/[\s\-\(\)]/g, '');
     
@@ -85,9 +74,7 @@ class AppsNmobileService {
     return `233${cleaned}`;
   }
 
-  /**
-   * Detect mobile network from phone number
-   */
+  
   detectNetwork(phoneNumber) {
     const formatted = this.formatPhoneNumber(phoneNumber);
     const prefix = formatted.substring(3, 5);
@@ -100,12 +87,11 @@ class AppsNmobileService {
       return 'AIR';
     }
 
-    return 'MTN'; // Default to MTN
+    return 'MTN';
   }
 
-  /**
-   * 🔥 DIAGNOSTIC VERSION: Initiate payment with extensive logging
-   */
+ 
+
   async initiatePayment(paymentData) {
     const {
       phoneNumber,
@@ -128,20 +114,20 @@ class AppsNmobileService {
       
       console.log(`📱 Formatted Phone: ${formattedPhone}, Network: ${network}`);
 
-      // Validate phone number format
+      // Validate phone number format -- Godfrey
       if (formattedPhone.length !== 12) {
         throw new Error(`Invalid phone number format: ${formattedPhone} (length: ${formattedPhone.length})`);
       }
 
-      // Validate network-specific prefixes
+      // Validate network-specific prefixes -- Godfrey
       const prefix = formattedPhone.substring(3, 5);
       if (network === 'MTN' && !['24', '25', '54', '55', '59'].includes(prefix)) {
         throw new Error('Invalid MTN number prefix');
       }
       
-      console.log('✅ Phone number validation passed');
+      //console.log('✅ Phone number validation passed');
 
-      // 🔍 CRITICAL: Build payload with exact AppsNmobile specs
+     
       const timestamp = this.getCurrentTimestamp();
       
       const payload = {
@@ -150,7 +136,7 @@ class AppsNmobileService {
         exttrid: reference,
         reference: description.substring(0, 10),
         nw: network,
-        trans_type: 'CTM', // Customer-to-Merchant
+        trans_type: 'CTM',
         callback_url: this.callbackUrl,
         service_id: parseInt(this.serviceId),
         ts: timestamp,
@@ -162,7 +148,7 @@ class AppsNmobileService {
       const signature = this.generateSignature(payload);
       console.log('🔐 HMAC Signature Generated:', signature.substring(0, 20) + '...');
 
-      // Configure axios
+     
       const axiosConfig = {
         headers: {
           'Authorization': `${this.clientKey}:${signature}`,
@@ -214,7 +200,7 @@ class AppsNmobileService {
           userInstruction: network === 'MTN' 
             ? 'Payment prompt should appear on screen. Enter your MoMo PIN to approve.'
             : 'Check your phone and enter your MoMo PIN to approve payment',
-          apiResponse: response.data, // 🔍 DIAGNOSTIC: Include full response
+          apiResponse: response.data,
         };
       } else {
         console.error('❌ Payment initiation failed with code:', respCode);
