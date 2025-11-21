@@ -868,66 +868,46 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     method: 'code-entry',
   }, 600000);
 
-  console.log('💳 Initiating payment synchronously (keeping USSD session open)...');
+  const message = `Processing payment...\n\n` +
+    `Voting for: ${lastResponse.contestantName}\n` +
+    `Contest: ${lastResponse.contestTitle}\n` +
+    `Votes: ${voteCount}\n` +
+    `Amount: GHS ${amount.toFixed(2)}\n\n` +
+    `Approve on your phone.\n` +
+    `Ref: ${uniqueRef.substring(0, 12)}...`;
 
-   if (network === 'MTN') {
-      const delay = 3000; // 2.5 seconds - matching AppsNmobile exactly
-      console.log(`⏳ [INSIDE TRY] MTN detected - waiting ${delay}ms AFTER successful API response...`);
-      await new Promise(resolve => setTimeout(resolve, delay));
-      console.log('✅ Delay complete - now ending USSD session');
+  console.log('💳 Starting background payment with minimal session delay...');
+
+  // Background thread - calls API immediately after minimal delay
+  (async () => {
+    try {
+      // Minimal delay to let USSD message display
+      const minDelay = 1000; // Just 1 second
+      console.log(`⏳ Waiting ${minDelay}ms for USSD message to display...`);
+      await new Promise(resolve => setTimeout(resolve, minDelay));
+      
+      console.log('📞 Now calling AppsNmobile API...');
+      await appsnmobileService.initiatePayment({
+        phoneNumber: msisdn,
+        amount: amount,
+        reference: uniqueRef,
+        description: `Vote ${lastResponse.contestantName}`
+      });
+      
+      console.log('✅ Background payment request completed');
+    } catch (err) {
+      console.error('❌ Background payment error:', err);
     }
-  
-  try {
-    // Call AppsNmobile API synchronously
-    const paymentResult = await appsnmobileService.initiatePayment({
-      phoneNumber: msisdn,
-      amount: amount,
-      reference: uniqueRef,
-      description: `Vote ${lastResponse.contestantName}`
-    });
+  })();
 
-    console.log('✅ Payment API call completed:', paymentResult.success);
-
-    // CRITICAL: Delay INSIDE try block, AFTER successful response (matching AppsNmobile's working code)
-    // if (network === 'MTN') {
-    //   const delay = 2500; // 2.5 seconds - matching AppsNmobile exactly
-    //   console.log(`⏳ [INSIDE TRY] MTN detected - waiting ${delay}ms AFTER successful API response...`);
-    //   await new Promise(resolve => setTimeout(resolve, delay));
-    //   console.log('✅ Delay complete - now ending USSD session');
-    // }
-
-    // Now end the USSD session with success message
-    const message = `Payment initiated!\n\n` +
-      `Voting for: ${lastResponse.contestantName}\n` +
-      `Contest: ${lastResponse.contestTitle}\n` +
-      `Votes: ${voteCount}\n` +
-      `Amount: GHS ${amount.toFixed(2)}\n\n` +
-      `${network === 'MTN' ? 'Prompt should appear on screen.' : 'Check your phone for prompt.'}\n` +
-      `Ref: ${uniqueRef.substring(0, 12)}...`;
-
-    return {
-      userID,
-      sessionID,
-      message,
-      continueSession: false,
-      msisdn
-    };
-
-  } catch (error) {
-    console.error('❌ Payment initiation error:', error);
-    
-    const message = `Payment failed.\n\n` +
-      `Please try again.\n\n` +
-      `Error: ${error.message}`;
-
-    return {
-      userID,
-      sessionID,
-      message,
-      continueSession: false,
-      msisdn
-    };
-  }
+  // Return immediately to end USSD session quickly
+  return {
+    userID,
+    sessionID,
+    message,
+    continueSession: false,
+    msisdn
+  };
 }
 
 
