@@ -733,98 +733,91 @@ class ArkeselService {
   // }
 
 
-  // async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-  //   if (userData === '0') {
 
-  //     return this.handleNewSession(sessionID, msisdn, userID, network);
-  //   }
+// async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+//   if (userData === '0') {
+//     return this.handleNewSession(sessionID, msisdn, userID, network);
+//   }
 
-  //   const voteCount = parseInt(userData);
+//   const voteCount = parseInt(userData);
 
-  //   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-  //     const message = `Invalid number of votes.\n` +
-  //       `Please enter 1-100.\n\n` +
-  //       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
-  //       `0. Cancel`;
+//   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
+//     const message = `Invalid number of votes.\n` +
+//       `Please enter 1-100.\n\n` +
+//       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
+//       `0. Cancel`;
 
-  //     return {
-  //       userID,
-  //       sessionID,
-  //       message,
-  //       continueSession: true,
-  //       msisdn
-  //     };
-  //   }
+//     return {
+//       userID,
+//       sessionID,
+//       message,
+//       continueSession: true,
+//       msisdn
+//     };
+//   }
 
-  //   const amount = lastResponse.votePrice * voteCount;
+//   const amount = lastResponse.votePrice * voteCount;
+//   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
 
-  //   // Store vote details for payment processing -- Godfrey
-  //   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+//   // Store vote details for payment processing
+//   cache.put(uniqueRef, {
+//     msisdn,
+//     amount,
+//     network,
+//     contestId: lastResponse.contestId,
+//     contestTitle: lastResponse.contestTitle,
+//     categoryId: lastResponse.categoryId,
+//     categoryName: lastResponse.categoryName,
+//     contestantId: lastResponse.contestantId,
+//     contestantName: lastResponse.contestantName,
+//     contestantCode: lastResponse.contestantCode,
+//     voteCount,
+//     sessionID,
+//     method: 'code-entry',
+//   }, 600000);
 
-  //   cache.put(uniqueRef, {
-  //     msisdn,
-  //     amount,
-  //     network,
-  //     contestId: lastResponse.contestId,
-  //     contestTitle: lastResponse.contestTitle,
-  //     categoryId: lastResponse.categoryId,
-  //     categoryName: lastResponse.categoryName,
-  //     contestantId: lastResponse.contestantId,
-  //     contestantName: lastResponse.contestantName,
-  //     contestantCode: lastResponse.contestantCode,
-  //     voteCount,
-  //     sessionID,
-  //     method: 'code-entry',
-  //   }, 600000);
+//   const message = `Processing payment...\n\n` +
+//     `Voting for: ${lastResponse.contestantName}\n` +
+//     `Contest: ${lastResponse.contestTitle}\n` +
+//     `Votes: ${voteCount}\n` +
+//     `Amount: GHS ${amount.toFixed(2)}\n\n` +
+//     `Approve on your phone.\n` +
+//     `Ref: ${uniqueRef.substring(0, 12)}...`;
 
-  //   const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
-  //     `Voting for: ${lastResponse.contestantName}\n` +
-  //     `Contest: ${lastResponse.contestTitle}\n` +
-  //     `Category: ${lastResponse.categoryName}\n` +
-  //     `Votes: ${voteCount}\n` +
-  //     `Total: GHS ${amount.toFixed(2)}\n\n` +
-  //     `Approve on your phone.\n` +
-  //     `Ref: ${uniqueRef.substring(0, 12)}...`;
+//   console.log('💳 Starting background payment with minimal session delay...');
 
-  //   // MTN 4G->3G NETWORK SWITCH -- Godfrey
-  //   (async () => {
-  //     try {
-
+//   // Background thread - calls API immediately after minimal delay
+//   (async () => {
+//     try {
+//       // Minimal delay to let USSD message display
+//       const minDelay = 1000; // Just 1 second
+//       console.log(`⏳ Waiting ${minDelay}ms for USSD message to display...`);
+//       await new Promise(resolve => setTimeout(resolve, minDelay));
       
+//       console.log('📞 Now calling AppsNmobile API...');
+//       await appsnmobileService.initiatePayment({
+//         phoneNumber: msisdn,
+//         amount: amount,
+//         reference: uniqueRef,
+//         description: `Vote ${lastResponse.contestantName}`
+//       });
+      
+//       console.log('✅ Background payment request completed');
+//     } catch (err) {
+//       console.error('❌ Background payment error:', err);
+//     }
+//   })();
 
-  //       const delay = network === 'MTN' ? 7000 : 2000;
-  //       console.log(`⏳ Waiting ${delay}ms for USSD session closure (${network})...`);
-  //       await new Promise(resolve => setTimeout(resolve, delay));
+//   // Return immediately to end USSD session quickly
+//   return {
+//     userID,
+//     sessionID,
+//     message,
+//     continueSession: false,
+//     msisdn
+//   };
+// }
 
-  //       console.log('💳 Initiating payment after delay...');
-  //       // await this.initiatePayment(msisdn, amount, network, uniqueRef);
-  //       // await this.initiatePayment({
-  //       //   phoneNumber: msisdn,
-  //       //   amount: amount,
-  //       //   reference: uniqueRef,
-  //       //   description: `Vote ${lastResponse.contestantName}`
-  //       // });
-  //         await appsnmobileService.initiatePayment({
-  //         phoneNumber: msisdn,
-  //         amount: amount,
-  //         reference: uniqueRef,
-  //         description: `Vote ${lastResponse.contestantName}`
-  //       });
-  //       console.log('✅ Payment initiated');
-  //     } catch (err) {
-  //       console.error('❌ Payment initiation error:', err);
-  //     }
-  //   })();
-
-
-  //   return {
-  //     userID,
-  //     sessionID,
-  //     message,
-  //     continueSession: false,
-  //     msisdn
-  //   };
-  // }
 
 async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
   if (userData === '0') {
@@ -848,66 +841,53 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     };
   }
 
-  const amount = lastResponse.votePrice * voteCount;
-  const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  try {
+    console.log('💳 Initializing USSD payment through PaymentService...');
+    
+    // Call PaymentService to handle everything (just like online payments)
+    const PaymentService = require('./payment.service');
+    const result = await PaymentService.initializeUSSDPayment({
+      contestantId: lastResponse.contestantId,
+      contestId: lastResponse.contestId,
+      categoryId: lastResponse.categoryId,
+      voteCount: voteCount,
+      phoneNumber: msisdn,
+    });
 
-  // Store vote details for payment processing
-  cache.put(uniqueRef, {
-    msisdn,
-    amount,
-    network,
-    contestId: lastResponse.contestId,
-    contestTitle: lastResponse.contestTitle,
-    categoryId: lastResponse.categoryId,
-    categoryName: lastResponse.categoryName,
-    contestantId: lastResponse.contestantId,
-    contestantName: lastResponse.contestantName,
-    contestantCode: lastResponse.contestantCode,
-    voteCount,
-    sessionID,
-    method: 'code-entry',
-  }, 600000);
+    console.log('✅ Payment initialized:', result.reference);
 
-  const message = `Processing payment...\n\n` +
-    `Voting for: ${lastResponse.contestantName}\n` +
-    `Contest: ${lastResponse.contestTitle}\n` +
-    `Votes: ${voteCount}\n` +
-    `Amount: GHS ${amount.toFixed(2)}\n\n` +
-    `Approve on your phone.\n` +
-    `Ref: ${uniqueRef.substring(0, 12)}...`;
+    const amount = lastResponse.votePrice * voteCount;
+    const message = `Processing payment...\n\n` +
+      `Voting for: ${lastResponse.contestantName}\n` +
+      `Contest: ${lastResponse.contestTitle}\n` +
+      `Votes: ${voteCount}\n` +
+      `Amount: GHS ${amount.toFixed(2)}\n\n` +
+      `Approve on your phone.\n` +
+      `Ref: ${result.reference.substring(0, 12)}...`;
 
-  console.log('💳 Starting background payment with minimal session delay...');
+    return {
+      userID,
+      sessionID,
+      message,
+      continueSession: false,
+      msisdn
+    };
 
-  // Background thread - calls API immediately after minimal delay
-  (async () => {
-    try {
-      // Minimal delay to let USSD message display
-      const minDelay = 1000; // Just 1 second
-      console.log(`⏳ Waiting ${minDelay}ms for USSD message to display...`);
-      await new Promise(resolve => setTimeout(resolve, minDelay));
-      
-      console.log('📞 Now calling AppsNmobile API...');
-      await appsnmobileService.initiatePayment({
-        phoneNumber: msisdn,
-        amount: amount,
-        reference: uniqueRef,
-        description: `Vote ${lastResponse.contestantName}`
-      });
-      
-      console.log('✅ Background payment request completed');
-    } catch (err) {
-      console.error('❌ Background payment error:', err);
-    }
-  })();
+  } catch (error) {
+    console.error('❌ Payment initialization error:', error);
+    
+    const message = `Payment failed.\n\n` +
+      `Please try again.\n\n` +
+      `Error: ${error.message}`;
 
-  // Return immediately to end USSD session quickly
-  return {
-    userID,
-    sessionID,
-    message,
-    continueSession: false,
-    msisdn
-  };
+    return {
+      userID,
+      sessionID,
+      message,
+      continueSession: false,
+      msisdn
+    };
+  }
 }
 
 
