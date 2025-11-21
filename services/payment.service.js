@@ -339,7 +339,7 @@ class PaymentService {
       // 🔥 CRITICAL: Delay AFTER API call for MTN
       // This matches AppsNmobile's working code implementation
       if (network === 'MTN') {
-        const delay = 5000; // 2.5 seconds (from their code)
+        const delay = 7000; // 2.5 seconds (from their code)
         console.log(`⏳ MTN detected - adding ${delay}ms delay AFTER API call...`);
         console.log('📡 Allowing MTN network to process payment request');
         await new Promise(resolve => setTimeout(resolve, delay));

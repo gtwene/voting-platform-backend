@@ -792,7 +792,7 @@ class ArkeselService {
 
       
 
-        const delay = network === 'MTN' ? 5000 : 2000;
+        const delay = network === 'MTN' ? 7000 : 2000;
         console.log(`⏳ Waiting ${delay}ms for USSD session closure (${network})...`);
         await new Promise(resolve => setTimeout(resolve, delay));
 
