@@ -826,8 +826,7 @@ class ArkeselService {
   //   };
   // }
 
-  
-  async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
+async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
   if (userData === '0') {
     return this.handleNewSession(sessionID, msisdn, userID, network);
   }
@@ -869,9 +868,9 @@ class ArkeselService {
     method: 'code-entry',
   }, 600000);
 
+  console.log('💳 Initiating payment synchronously (keeping USSD session open)...');
+  
   try {
-    console.log('💳 Initiating payment synchronously (keeping USSD session open)...');
-    
     // Call AppsNmobile API synchronously
     const paymentResult = await appsnmobileService.initiatePayment({
       phoneNumber: msisdn,
@@ -882,10 +881,10 @@ class ArkeselService {
 
     console.log('✅ Payment API call completed:', paymentResult.success);
 
-    // CRITICAL: Add delay AFTER API call for MTN (matching AppsNmobile's working code)
+    // CRITICAL: Delay INSIDE try block, AFTER successful response (matching AppsNmobile's working code)
     if (network === 'MTN') {
-      const delay = 5000; // 5 seconds
-      console.log(`⏳ MTN detected - waiting ${delay}ms AFTER API call before ending USSD session...`);
+      const delay = 2500; // 2.5 seconds - matching AppsNmobile exactly
+      console.log(`⏳ [INSIDE TRY] MTN detected - waiting ${delay}ms AFTER successful API response...`);
       await new Promise(resolve => setTimeout(resolve, delay));
       console.log('✅ Delay complete - now ending USSD session');
     }
