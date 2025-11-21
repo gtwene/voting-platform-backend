@@ -504,9 +504,19 @@ static async initializeUSSDPayment(voteData) {
     setImmediate(async () => {
       try {
         // Minimal delay to let USSD message display
-        const delay = 1000; // 1 second
-        console.log(`⏳ Waiting ${delay}ms before calling AppsNmobile API...`);
-        await new Promise(resolve => setTimeout(resolve, delay));
+        // const delay = 1000; // 1 second
+        // console.log(`⏳ Waiting ${delay}ms before calling AppsNmobile API...`);
+        // await new Promise(resolve => setTimeout(resolve, delay));
+       // Network-specific delays (restore original working values)
+if (network === 'MTN') {
+  const delay = 1000; // 1 second for MTN (works now)
+  console.log(`⏳ MTN detected - waiting ${delay}ms before calling AppsNmobile API...`);
+  await new Promise(resolve => setTimeout(resolve, delay));
+} else {
+  const delay = 2000; // 2 seconds for Vodafone/AirtelTigo (original working value)
+  console.log(`⏳ ${network} detected - waiting ${delay}ms before calling AppsNmobile API...`);
+  await new Promise(resolve => setTimeout(resolve, delay));
+}
 
         console.log('📤 Calling AppsNmobile API...');
         const paymentResult = await AppsNmobileService.initiatePayment({
