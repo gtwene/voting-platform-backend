@@ -869,6 +869,13 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
   }, 600000);
 
   console.log('💳 Initiating payment synchronously (keeping USSD session open)...');
+
+   if (network === 'MTN') {
+      const delay = 3000; // 2.5 seconds - matching AppsNmobile exactly
+      console.log(`⏳ [INSIDE TRY] MTN detected - waiting ${delay}ms AFTER successful API response...`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      console.log('✅ Delay complete - now ending USSD session');
+    }
   
   try {
     // Call AppsNmobile API synchronously
@@ -882,12 +889,12 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     console.log('✅ Payment API call completed:', paymentResult.success);
 
     // CRITICAL: Delay INSIDE try block, AFTER successful response (matching AppsNmobile's working code)
-    if (network === 'MTN') {
-      const delay = 2500; // 2.5 seconds - matching AppsNmobile exactly
-      console.log(`⏳ [INSIDE TRY] MTN detected - waiting ${delay}ms AFTER successful API response...`);
-      await new Promise(resolve => setTimeout(resolve, delay));
-      console.log('✅ Delay complete - now ending USSD session');
-    }
+    // if (network === 'MTN') {
+    //   const delay = 2500; // 2.5 seconds - matching AppsNmobile exactly
+    //   console.log(`⏳ [INSIDE TRY] MTN detected - waiting ${delay}ms AFTER successful API response...`);
+    //   await new Promise(resolve => setTimeout(resolve, delay));
+    //   console.log('✅ Delay complete - now ending USSD session');
+    // }
 
     // Now end the USSD session with success message
     const message = `Payment initiated!\n\n` +
