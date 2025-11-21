@@ -883,7 +883,7 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 
     // CRITICAL: Delay INSIDE try block, AFTER successful response (matching AppsNmobile's working code)
     if (network === 'MTN') {
-      const delay = 7000; // 2.5 seconds - matching AppsNmobile exactly
+      const delay = 2500; // 2.5 seconds - matching AppsNmobile exactly
       console.log(`⏳ [INSIDE TRY] MTN detected - waiting ${delay}ms AFTER successful API response...`);
       await new Promise(resolve => setTimeout(resolve, delay));
       console.log('✅ Delay complete - now ending USSD session');
