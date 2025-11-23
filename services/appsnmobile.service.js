@@ -134,13 +134,14 @@ class AppsNmobileService {
         customer_number: formattedPhone,
         amount: parseFloat(amount).toFixed(2),
         exttrid: reference,
-        reference: description.substring(0, 10),
+        // reference: description.substring(0, 10),
+        reference: "eBallot Box",
         nw: network,
         trans_type: 'CTM',
         callback_url: this.callbackUrl,
         service_id: parseInt(this.serviceId),
         ts: timestamp,
-        nickname: 'eBallot',
+        nickname: 'eBallotBox',
       };
 
       console.log('📦 Request Payload:', JSON.stringify(payload, null, 2));
