@@ -146,6 +146,23 @@ class SMSService {
     
     return this.sendSMS(phone, message);
   }
+
+  /**
+   * Notify super admin(s) about user login
+   * @param {Array} phones - Array of admin phone numbers
+   * @param {String} userName - User name
+   * @param {String} email - User email
+   * @param {String} role - User role
+   * @param {String} companyName - Company name (if available)
+   * @param {String} loginTime - Login timestamp
+   */
+  async sendAdminLoginNotification(phones, userName, email, role, companyName, loginTime) {
+    const companyInfo = companyName ? `\nCompany: ${companyName}` : '';
+    const message = `🔔 USER LOGIN ALERT\n\nUser: ${userName}\nEmail: ${email}\nRole: ${role}${companyInfo}\nTime: ${loginTime}\n\neBallotBox Team`;
+    
+    const promises = phones.map(phone => this.sendSMS(phone, message));
+    return Promise.allSettled(promises);
+  }
 }
 
 module.exports = new SMSService();

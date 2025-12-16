@@ -177,9 +177,20 @@ class AuthService {
    * @returns {Object} - User and token
    */
   static async login(email, password) {
-    // Find user by email
+    // Find user by email with their hosts
     const user = await prisma.user.findUnique({
       where: { email },
+      include: {
+        hosts: {
+          select: {
+            name: true,
+          },
+          where: {
+            isActive: true,
+          },
+          take: 1,
+        },
+      },
     });
 
     if (!user) {
@@ -197,32 +208,72 @@ class AuthService {
       throw new Error('Your account is pending approval. Please wait for admin approval.');
     }
 
-    // Send login notification SMS (optional - for security)
-    try {
-      const formattedPhone = smsService.formatPhoneNumber(user.phone);
-      if (formattedPhone) {
-        const userName = `${user.firstName} ${user.lastName}`;
-        const loginTime = new Date().toLocaleString('en-US', {
-          timeZone: 'Africa/Accra',
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        });
-        
-        const message = `Security Alert: Login detected\n\nHello ${userName}, your eBallot Box account was accessed on ${loginTime}.\n\nIf this wasn't you, please change your password immediately.\n\neBallot Box Team`;
-        
-        await smsService.sendSMS(formattedPhone, message);
-        console.log(`Login notification SMS sent to ${userName}`);
-      }
-    } catch (smsError) {
-      console.error('Failed to send login notification SMS:', smsError.message);
-      // Don't throw error - SMS failure shouldn't block login
-    }
+    const userName = `${user.firstName} ${user.lastName}`;
+    const companyName = user.hosts?.[0]?.name || '';
+    const loginTime = new Date().toLocaleString('en-US', {
+      timeZone: 'Africa/Accra',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+
+    // Send SMS notifications asynchronously (non-blocking)
+    Promise.all([
+      // 1. Send login notification SMS to the user (optional - for security)
+      (async () => {
+        try {
+          const formattedPhone = smsService.formatPhoneNumber(user.phone);
+          if (formattedPhone) {
+            const message = `Security Alert: Login detected\n\nHello ${userName}, your eBallot Box account was accessed on ${loginTime}.\n\nIf this wasn't you, please change your password immediately.\n\neBallot Box Team`;
+            
+            await smsService.sendSMS(formattedPhone, message);
+            console.log(`Login notification SMS sent to ${userName}`);
+          }
+        } catch (smsError) {
+          console.error('Failed to send user login notification SMS:', smsError.message);
+        }
+      })(),
+
+      // 2. Notify all super admins about the login
+      (async () => {
+        try {
+          const superAdmins = await prisma.user.findMany({
+            where: {
+              role: ROLES.SUPER_ADMIN,
+              isApproved: true,
+            },
+            select: {
+              phone: true,
+            },
+          });
+
+          const adminPhones = superAdmins
+            .map(admin => smsService.formatPhoneNumber(admin.phone))
+            .filter(phone => phone !== null);
+
+          if (adminPhones.length > 0) {
+            await smsService.sendAdminLoginNotification(
+              adminPhones,
+              userName,
+              user.email,
+              user.role,
+              companyName,
+              loginTime
+            );
+            console.log(`Login notification sent to ${adminPhones.length} super admins`);
+          }
+        } catch (smsError) {
+          console.error('Failed to notify super admins about login:', smsError.message);
+        }
+      })(),
+    ]).catch(err => {
+      console.error('Error in SMS notification promises:', err);
+    });
 
     // Generate token
     const token = JWTUtil.generateAccessToken(user);
 
     // Return user without password
-    const { password: _, ...userWithoutPassword } = user;
+    const { password: _, hosts, ...userWithoutPassword } = user;
 
     return {
       user: userWithoutPassword,

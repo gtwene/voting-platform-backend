@@ -409,7 +409,7 @@ class ArkeselService {
     const code = userData.trim().toUpperCase();
 
     // Basic validation - codes should be alphanumeric, 3-10 characters
-    if (!/^[A-Z0-9]{3,10}$/i.test(code)) {
+    if (!/^[A-Z0-9]{1,10}$/i.test(code)) {
       const message = "Invalid code format.\n" +
         "Please enter a valid contestant code.\n\n" +
         "Example: BA001\n\n" +
