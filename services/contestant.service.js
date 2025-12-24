@@ -7,337 +7,173 @@ const PermissionService = require('./permission.service');
  * Contestant Service - WITH CONTESTANT CODE SUPPORT
  */
 class ContestantService {
-  // /**
-  //  * Create new contestant
-  //  */
-  // static async createContestant(userId, contestantData, photoFile = null, userRole = null) {
-  //   const { categoryId, name, bio, order, contestantCode } = contestantData;
-
-  //   // ✅ Validate contestantCode if provided
-  //   // if (contestantCode) {
-  //   //   const cleanCode = contestantCode.trim().toUpperCase();
-      
-  //   //   // Check format: 3-10 alphanumeric characters
-  //   //   if (!/^[A-Z0-9]{3,10}$/.test(cleanCode)) {
-  //   //     throw new Error('Invalid contestant code format. Code must be 3-10 alphanumeric characters (e.g., BA001, MG023)');
-  //   //   }
-
-  //   //   // Check if code already exists
-  //   //   const existingCode = await prisma.contestant.findUnique({
-  //   //     where: { contestantCode: cleanCode }
-  //   //   });
-
-  //   //   if (existingCode) {
-  //   //     throw new Error(`Contestant code ${cleanCode} is already in use by another contestant`);
-  //   //   }
-  //   // }
-
-  //   // Super Admin - no restrictions
-  //   if (userRole === ROLES.SUPER_ADMIN) {
-  //     const category = await prisma.category.findUnique({
-  //       where: { id: categoryId },
-  //     });
-
-  //     if (!category) {
-  //       throw new Error('Category not found');
-  //     }
-
-  //     const parsedOrder = Number(order) || 0;
-
-  //     const contestant = await prisma.contestant.create({
-  //       data: {
-  //         categoryId,
-  //         userId,
-  //         name,
-  //         bio,
-  //         photo: photoFile,
-  //         order: parsedOrder,
-  //         voteCount: 0,
-  //         contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null, // ✅ ADD CODE
-  //       },
-  //       include: {
-  //         category: {
-  //           select: {
-  //             id: true,
-  //             name: true,
-  //             contest: {
-  //               select: {
-  //                 id: true,
-  //                 title: true,
-  //               },
-  //             },
-  //           },
-  //         },
-  //       },
-  //     });
-
-  //     return contestant;
-  //   }
-
-  //   // Verify category belongs to user
-  //   const category = await prisma.category.findFirst({
-  //     where: {
-  //       id: categoryId,
-  //       userId,
-  //     },
-  //   });
-
-  //   if (category) {
-  //     const parsedOrder = Number(order) || 0;
-
-  //     const contestant = await prisma.contestant.create({
-  //       data: {
-  //         categoryId,
-  //         userId,
-  //         name,
-  //         bio,
-  //         photo: photoFile,
-  //         order: parsedOrder,
-  //         voteCount: 0,
-  //         contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null, // ✅ ADD CODE
-  //       },
-  //       include: {
-  //         category: {
-  //           select: {
-  //             id: true,
-  //             name: true,
-  //             contest: {
-  //               select: {
-  //                 id: true,
-  //                 title: true,
-  //               },
-  //             },
-  //           },
-  //         },
-  //       },
-  //     });
-
-  //     return contestant;
-  //   }
-
-  //   // ✅ Check delegated permission
-  //   const existingCategory = await prisma.category.findUnique({
-  //     where: { id: categoryId },
-  //     select: { contestId: true },
-  //   });
-
-  //   if (!existingCategory) {
-  //     throw new Error('Category not found');
-  //   }
-
-  //   const hasPermission = await PermissionService.hasPermission(
-  //     userId,
-  //     RESOURCE_TYPES.CATEGORY,
-  //     categoryId,
-  //     'create'
-  //   );
-
-  //   const hasContestPermission = await PermissionService.hasPermission(
-  //     userId,
-  //     RESOURCE_TYPES.CONTEST,
-  //     existingCategory.contestId,
-  //     'create'
-  //   );
-
-  //   if (!hasPermission && !hasContestPermission) {
-  //     throw new Error('Category not found or you do not have access');
-  //   }
-
-  //   const parsedOrder = Number(order) || 0;
-
-  //   const contestant = await prisma.contestant.create({
-  //     data: {
-  //       categoryId,
-  //       userId,
-  //       name,
-  //       bio,
-  //       photo: photoFile,
-  //       order: parsedOrder,
-  //       voteCount: 0,
-  //       contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null, // ✅ ADD CODE
-  //     },
-  //     include: {
-  //       category: {
-  //         select: {
-  //           id: true,
-  //           name: true,
-  //           contest: {
-  //             select: {
-  //               id: true,
-  //               title: true,
-  //             },
-  //           },
-  //         },
-  //       },
-  //     },
-  //   });
-
-  //   return contestant;
-  // }
-
   /**
- * Create new contestant
- */
-static async createContestant(userId, contestantData, photoFile = null, userRole = null) {
-  const { categoryId, name, bio, order, contestantCode } = contestantData;
+   * Create new contestant
+   */
+  static async createContestant(userId, contestantData, photoFile = null, userRole = null) {
+    const { categoryId, name, bio, order, contestantCode } = contestantData;
 
-  // ✅ NO VALIDATION - Accept any contestant code
-  // Just check if code already exists (if provided)
-  if (contestantCode && contestantCode.trim() !== '') {
-    const cleanCode = contestantCode.trim().toUpperCase();
-    
-    const existingCode = await prisma.contestant.findUnique({
-      where: { contestantCode: cleanCode }
-    });
+    // ✅ Validate contestantCode if provided
+    // if (contestantCode) {
+    //   const cleanCode = contestantCode.trim().toUpperCase();
+      
+    //   // Check format: 3-10 alphanumeric characters
+    //   if (!/^[A-Z0-9]{3,10}$/.test(cleanCode)) {
+    //     throw new Error('Invalid contestant code format. Code must be 3-10 alphanumeric characters (e.g., BA001, MG023)');
+    //   }
 
-    if (existingCode) {
-      throw new Error(`Contestant code ${cleanCode} is already in use by another contestant`);
+    //   // Check if code already exists
+    //   const existingCode = await prisma.contestant.findUnique({
+    //     where: { contestantCode: cleanCode }
+    //   });
+
+    //   if (existingCode) {
+    //     throw new Error(`Contestant code ${cleanCode} is already in use by another contestant`);
+    //   }
+    // }
+
+    // Super Admin - no restrictions
+    if (userRole === ROLES.SUPER_ADMIN) {
+      const category = await prisma.category.findUnique({
+        where: { id: categoryId },
+      });
+
+      if (!category) {
+        throw new Error('Category not found');
+      }
+
+      const parsedOrder = Number(order) || 0;
+
+      const contestant = await prisma.contestant.create({
+        data: {
+          categoryId,
+          userId,
+          name,
+          bio,
+          photo: photoFile,
+          order: parsedOrder,
+          voteCount: 0,
+          contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null, // ✅ ADD CODE
+        },
+        include: {
+          category: {
+            select: {
+              id: true,
+              name: true,
+              contest: {
+                select: {
+                  id: true,
+                  title: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      return contestant;
     }
-  }
 
-  // Super Admin - no restrictions
-  if (userRole === ROLES.SUPER_ADMIN) {
-    const category = await prisma.category.findUnique({
-      where: { id: categoryId },
+    // Verify category belongs to user
+    const category = await prisma.category.findFirst({
+      where: {
+        id: categoryId,
+        userId,
+      },
     });
 
-    if (!category) {
+    if (category) {
+      const parsedOrder = Number(order) || 0;
+
+      const contestant = await prisma.contestant.create({
+        data: {
+          categoryId,
+          userId,
+          name,
+          bio,
+          photo: photoFile,
+          order: parsedOrder,
+          voteCount: 0,
+          contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null, // ✅ ADD CODE
+        },
+        include: {
+          category: {
+            select: {
+              id: true,
+              name: true,
+              contest: {
+                select: {
+                  id: true,
+                  title: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      return contestant;
+    }
+
+    // ✅ Check delegated permission
+    const existingCategory = await prisma.category.findUnique({
+      where: { id: categoryId },
+      select: { contestId: true },
+    });
+
+    if (!existingCategory) {
       throw new Error('Category not found');
     }
 
-    const parsedOrder = Number(order) || 0;
-
-    const contestant = await prisma.contestant.create({
-      data: {
-        categoryId,
-        userId,
-        name,
-        bio,
-        photo: photoFile,
-        order: parsedOrder,
-        voteCount: 0,
-        contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null,
-      },
-      include: {
-        category: {
-          select: {
-            id: true,
-            name: true,
-            contest: {
-              select: {
-                id: true,
-                title: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return contestant;
-  }
-
-  // Verify category belongs to user
-  const category = await prisma.category.findFirst({
-    where: {
-      id: categoryId,
+    const hasPermission = await PermissionService.hasPermission(
       userId,
-    },
-  });
-
-  if (category) {
-    const parsedOrder = Number(order) || 0;
-
-    const contestant = await prisma.contestant.create({
-      data: {
-        categoryId,
-        userId,
-        name,
-        bio,
-        photo: photoFile,
-        order: parsedOrder,
-        voteCount: 0,
-        contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null,
-      },
-      include: {
-        category: {
-          select: {
-            id: true,
-            name: true,
-            contest: {
-              select: {
-                id: true,
-                title: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return contestant;
-  }
-
-  // ✅ Check delegated permission
-  const existingCategory = await prisma.category.findUnique({
-    where: { id: categoryId },
-    select: { contestId: true },
-  });
-
-  if (!existingCategory) {
-    throw new Error('Category not found');
-  }
-
-  const hasPermission = await PermissionService.hasPermission(
-    userId,
-    RESOURCE_TYPES.CATEGORY,
-    categoryId,
-    'create'
-  );
-
-  const hasContestPermission = await PermissionService.hasPermission(
-    userId,
-    RESOURCE_TYPES.CONTEST,
-    existingCategory.contestId,
-    'create'
-  );
-
-  if (!hasPermission && !hasContestPermission) {
-    throw new Error('Category not found or you do not have access');
-  }
-
-  const parsedOrder = Number(order) || 0;
-
-  const contestant = await prisma.contestant.create({
-    data: {
+      RESOURCE_TYPES.CATEGORY,
       categoryId,
+      'create'
+    );
+
+    const hasContestPermission = await PermissionService.hasPermission(
       userId,
-      name,
-      bio,
-      photo: photoFile,
-      order: parsedOrder,
-      voteCount: 0,
-      contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null,
-    },
-    include: {
-      category: {
-        select: {
-          id: true,
-          name: true,
-          contest: {
-            select: {
-              id: true,
-              title: true,
+      RESOURCE_TYPES.CONTEST,
+      existingCategory.contestId,
+      'create'
+    );
+
+    if (!hasPermission && !hasContestPermission) {
+      throw new Error('Category not found or you do not have access');
+    }
+
+    const parsedOrder = Number(order) || 0;
+
+    const contestant = await prisma.contestant.create({
+      data: {
+        categoryId,
+        userId,
+        name,
+        bio,
+        photo: photoFile,
+        order: parsedOrder,
+        voteCount: 0,
+        contestantCode: contestantCode ? contestantCode.trim().toUpperCase() : null, // ✅ ADD CODE
+      },
+      include: {
+        category: {
+          select: {
+            id: true,
+            name: true,
+            contest: {
+              select: {
+                id: true,
+                title: true,
+              },
             },
           },
         },
       },
-    },
-  });
+    });
 
-  return contestant;
-}
-
+    return contestant;
+  }
 
   /**
    * Get contestants for a category
@@ -571,289 +407,180 @@ static async createContestant(userId, contestantData, photoFile = null, userRole
     });
   }
 
-  // /**
-  //  * Update contestant
-  //  */
-  // static async updateContestant(contestantId, userId, updateData, photoFile = null, userRole = null) {
-  //   const { name, bio, order, contestantCode } = updateData;
-
-  //   // ✅ Validate contestantCode if provided
-  //   if (contestantCode !== undefined) {
-  //     if (contestantCode && contestantCode.trim() !== '') {
-  //       const cleanCode = contestantCode.trim().toUpperCase();
-        
-  //       // Check format
-  //       // if (!/^[A-Z0-9]{3,10}$/.test(cleanCode)) {
-  //       //   throw new Error('Invalid contestant code format. Code must be 3-10 alphanumeric characters');
-  //       // }
-
-  //       // Check if code exists for another contestant
-  //       const existingCode = await prisma.contestant.findUnique({
-  //         where: { contestantCode: cleanCode }
-  //       });
-
-  //       if (existingCode && existingCode.id !== contestantId) {
-  //         throw new Error(`Contestant code ${cleanCode} is already in use by another contestant`);
-  //       }
-  //     }
-  //   }
-
-  //   // Super Admin - no restrictions
-  //   if (userRole === ROLES.SUPER_ADMIN) {
-  //     const contestant = await prisma.contestant.findUnique({
-  //       where: { id: contestantId },
-  //     });
-
-  //     if (!contestant) {
-  //       throw new Error('Contestant not found');
-  //     }
-
-  //     const parsedOrder = order !== undefined ? Number(order) : contestant.order;
-
-  //     const updated = await prisma.contestant.update({
-  //       where: { id: contestantId },
-  //       data: {
-  //         name: name || contestant.name,
-  //         bio: bio !== undefined ? bio : contestant.bio,
-  //         photo: photoFile || contestant.photo,
-  //         order: parsedOrder,
-  //         contestantCode: contestantCode !== undefined 
-  //           ? (contestantCode && contestantCode.trim() !== '' 
-  //               ? contestantCode.trim().toUpperCase() 
-  //               : null)
-  //           : contestant.contestantCode, // ✅ UPDATE CODE
-  //       },
-  //       include: {
-  //         category: {
-  //           select: {
-  //             id: true,
-  //             name: true,
-  //             contest: {
-  //               select: {
-  //                 id: true,
-  //                 title: true,
-  //               },
-  //             },
-  //           },
-  //         },
-  //       },
-  //     });
-
-  //     return updated;
-  //   }
-
-  //   // Check ownership
-  //   const contestant = await prisma.contestant.findFirst({
-  //     where: {
-  //       id: contestantId,
-  //       userId,
-  //     },
-  //   });
-
-  //   if (contestant) {
-  //     const parsedOrder = order !== undefined ? Number(order) : contestant.order;
-
-  //     const updated = await prisma.contestant.update({
-  //       where: { id: contestantId },
-  //       data: {
-  //         name: name || contestant.name,
-  //         bio: bio !== undefined ? bio : contestant.bio,
-  //         photo: photoFile || contestant.photo,
-  //         order: parsedOrder,
-  //         contestantCode: contestantCode !== undefined 
-  //           ? (contestantCode && contestantCode.trim() !== '' 
-  //               ? contestantCode.trim().toUpperCase() 
-  //               : null)
-  //           : contestant.contestantCode, // ✅ UPDATE CODE
-  //       },
-  //       include: {
-  //         category: {
-  //           select: {
-  //             id: true,
-  //             name: true,
-  //             contest: {
-  //               select: {
-  //                 id: true,
-  //                 title: true,
-  //               },
-  //             },
-  //           },
-  //         },
-  //       },
-  //     });
-
-  //     return updated;
-  //   }
-
-  //   // ✅ Check delegated permission
-  //   const existingContestant = await prisma.contestant.findUnique({
-  //     where: { id: contestantId },
-  //     select: {
-  //       categoryId: true,
-  //       category: {
-  //         select: {
-  //           contestId: true,
-  //         },
-  //       },
-  //     },
-  //   });
-
-  //   if (!existingContestant) {
-  //     throw new Error('Contestant not found');
-  //   }
-
-  //   const hasPermission = await PermissionService.hasPermission(
-  //     userId,
-  //     RESOURCE_TYPES.CONTESTANT,
-  //     contestantId,
-  //     'edit'
-  //   );
-
-  //   const hasCategoryPermission = await PermissionService.hasPermission(
-  //     userId,
-  //     RESOURCE_TYPES.CATEGORY,
-  //     existingContestant.categoryId,
-  //     'edit'
-  //   );
-
-  //   const hasContestPermission = await PermissionService.hasPermission(
-  //     userId,
-  //     RESOURCE_TYPES.CONTEST,
-  //     existingContestant.category.contestId,
-  //     'edit'
-  //   );
-
-  //   if (!hasPermission && !hasCategoryPermission && !hasContestPermission) {
-  //     throw new Error('Contestant not found or you do not have access');
-  //   }
-
-  //   const fullContestant = await prisma.contestant.findUnique({
-  //     where: { id: contestantId },
-  //   });
-
-  //   const parsedOrder = order !== undefined ? Number(order) : fullContestant.order;
-
-  //   const updated = await prisma.contestant.update({
-  //     where: { id: contestantId },
-  //     data: {
-  //       name: name || fullContestant.name,
-  //       bio: bio !== undefined ? bio : fullContestant.bio,
-  //       photo: photoFile || fullContestant.photo,
-  //       order: parsedOrder,
-  //       contestantCode: contestantCode !== undefined 
-  //         ? (contestantCode && contestantCode.trim() !== '' 
-  //             ? contestantCode.trim().toUpperCase() 
-  //             : null)
-  //         : fullContestant.contestantCode, // ✅ UPDATE CODE
-  //     },
-  //     include: {
-  //       category: {
-  //         select: {
-  //           id: true,
-  //           name: true,
-  //           contest: {
-  //             select: {
-  //               id: true,
-  //               title: true,
-  //             },
-  //           },
-  //         },
-  //       },
-  //     },
-  //   });
-
-  //   return updated;
-  // }
-
   /**
- * Update contestant
- */
-static async updateContestant(contestantId, userId, updateData, photoFile = null, userRole = null) {
-  const { name, bio, order, contestantCode } = updateData;
+   * Update contestant
+   */
+  static async updateContestant(contestantId, userId, updateData, photoFile = null, userRole = null) {
+    const { name, bio, order, contestantCode } = updateData;
 
-  // ✅ NO FORMAT VALIDATION - Just check for duplicates
-  if (contestantCode !== undefined) {
-    if (contestantCode && contestantCode.trim() !== '') {
-      const cleanCode = contestantCode.trim().toUpperCase();
+    // ✅ Validate contestantCode if provided
+    if (contestantCode !== undefined) {
+      if (contestantCode && contestantCode.trim() !== '') {
+        const cleanCode = contestantCode.trim().toUpperCase();
+        
+        // Check format
+        // if (!/^[A-Z0-9]{3,10}$/.test(cleanCode)) {
+        //   throw new Error('Invalid contestant code format. Code must be 3-10 alphanumeric characters');
+        // }
 
-      // Check if code exists for another contestant
-      const existingCode = await prisma.contestant.findUnique({
-        where: { contestantCode: cleanCode }
-      });
+        // Check if code exists for another contestant
+        const existingCode = await prisma.contestant.findUnique({
+          where: { contestantCode: cleanCode }
+        });
 
-      if (existingCode && existingCode.id !== contestantId) {
-        throw new Error(`Contestant code ${cleanCode} is already in use by another contestant`);
+        if (existingCode && existingCode.id !== contestantId) {
+          throw new Error(`Contestant code ${cleanCode} is already in use by another contestant`);
+        }
       }
     }
-  }
 
-  // Super Admin - no restrictions
-  if (userRole === ROLES.SUPER_ADMIN) {
-    const contestant = await prisma.contestant.findUnique({
-      where: { id: contestantId },
+    // Super Admin - no restrictions
+    if (userRole === ROLES.SUPER_ADMIN) {
+      const contestant = await prisma.contestant.findUnique({
+        where: { id: contestantId },
+      });
+
+      if (!contestant) {
+        throw new Error('Contestant not found');
+      }
+
+      const parsedOrder = order !== undefined ? Number(order) : contestant.order;
+
+      const updated = await prisma.contestant.update({
+        where: { id: contestantId },
+        data: {
+          name: name || contestant.name,
+          bio: bio !== undefined ? bio : contestant.bio,
+          photo: photoFile || contestant.photo,
+          order: parsedOrder,
+          contestantCode: contestantCode !== undefined 
+            ? (contestantCode && contestantCode.trim() !== '' 
+                ? contestantCode.trim().toUpperCase() 
+                : null)
+            : contestant.contestantCode, // ✅ UPDATE CODE
+        },
+        include: {
+          category: {
+            select: {
+              id: true,
+              name: true,
+              contest: {
+                select: {
+                  id: true,
+                  title: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      return updated;
+    }
+
+    // Check ownership
+    const contestant = await prisma.contestant.findFirst({
+      where: {
+        id: contestantId,
+        userId,
+      },
     });
 
-    if (!contestant) {
+    if (contestant) {
+      const parsedOrder = order !== undefined ? Number(order) : contestant.order;
+
+      const updated = await prisma.contestant.update({
+        where: { id: contestantId },
+        data: {
+          name: name || contestant.name,
+          bio: bio !== undefined ? bio : contestant.bio,
+          photo: photoFile || contestant.photo,
+          order: parsedOrder,
+          contestantCode: contestantCode !== undefined 
+            ? (contestantCode && contestantCode.trim() !== '' 
+                ? contestantCode.trim().toUpperCase() 
+                : null)
+            : contestant.contestantCode, // ✅ UPDATE CODE
+        },
+        include: {
+          category: {
+            select: {
+              id: true,
+              name: true,
+              contest: {
+                select: {
+                  id: true,
+                  title: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      return updated;
+    }
+
+    // ✅ Check delegated permission
+    const existingContestant = await prisma.contestant.findUnique({
+      where: { id: contestantId },
+      select: {
+        categoryId: true,
+        category: {
+          select: {
+            contestId: true,
+          },
+        },
+      },
+    });
+
+    if (!existingContestant) {
       throw new Error('Contestant not found');
     }
 
-    const parsedOrder = order !== undefined ? Number(order) : contestant.order;
-
-    const updated = await prisma.contestant.update({
-      where: { id: contestantId },
-      data: {
-        name: name || contestant.name,
-        bio: bio !== undefined ? bio : contestant.bio,
-        photo: photoFile || contestant.photo,
-        order: parsedOrder,
-        contestantCode: contestantCode !== undefined 
-          ? (contestantCode && contestantCode.trim() !== '' 
-              ? contestantCode.trim().toUpperCase() 
-              : null)
-          : contestant.contestantCode,
-      },
-      include: {
-        category: {
-          select: {
-            id: true,
-            name: true,
-            contest: {
-              select: {
-                id: true,
-                title: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return updated;
-  }
-
-  // Check ownership
-  const contestant = await prisma.contestant.findFirst({
-    where: {
-      id: contestantId,
+    const hasPermission = await PermissionService.hasPermission(
       userId,
-    },
-  });
+      RESOURCE_TYPES.CONTESTANT,
+      contestantId,
+      'edit'
+    );
 
-  if (contestant) {
-    const parsedOrder = order !== undefined ? Number(order) : contestant.order;
+    const hasCategoryPermission = await PermissionService.hasPermission(
+      userId,
+      RESOURCE_TYPES.CATEGORY,
+      existingContestant.categoryId,
+      'edit'
+    );
+
+    const hasContestPermission = await PermissionService.hasPermission(
+      userId,
+      RESOURCE_TYPES.CONTEST,
+      existingContestant.category.contestId,
+      'edit'
+    );
+
+    if (!hasPermission && !hasCategoryPermission && !hasContestPermission) {
+      throw new Error('Contestant not found or you do not have access');
+    }
+
+    const fullContestant = await prisma.contestant.findUnique({
+      where: { id: contestantId },
+    });
+
+    const parsedOrder = order !== undefined ? Number(order) : fullContestant.order;
 
     const updated = await prisma.contestant.update({
       where: { id: contestantId },
       data: {
-        name: name || contestant.name,
-        bio: bio !== undefined ? bio : contestant.bio,
-        photo: photoFile || contestant.photo,
+        name: name || fullContestant.name,
+        bio: bio !== undefined ? bio : fullContestant.bio,
+        photo: photoFile || fullContestant.photo,
         order: parsedOrder,
         contestantCode: contestantCode !== undefined 
           ? (contestantCode && contestantCode.trim() !== '' 
               ? contestantCode.trim().toUpperCase() 
               : null)
-          : contestant.contestantCode,
+          : fullContestant.contestantCode, // ✅ UPDATE CODE
       },
       include: {
         category: {
@@ -873,86 +600,6 @@ static async updateContestant(contestantId, userId, updateData, photoFile = null
 
     return updated;
   }
-
-  // ✅ Check delegated permission
-  const existingContestant = await prisma.contestant.findUnique({
-    where: { id: contestantId },
-    select: {
-      categoryId: true,
-      category: {
-        select: {
-          contestId: true,
-        },
-      },
-    },
-  });
-
-  if (!existingContestant) {
-    throw new Error('Contestant not found');
-  }
-
-  const hasPermission = await PermissionService.hasPermission(
-    userId,
-    RESOURCE_TYPES.CONTESTANT,
-    contestantId,
-    'edit'
-  );
-
-  const hasCategoryPermission = await PermissionService.hasPermission(
-    userId,
-    RESOURCE_TYPES.CATEGORY,
-    existingContestant.categoryId,
-    'edit'
-  );
-
-  const hasContestPermission = await PermissionService.hasPermission(
-    userId,
-    RESOURCE_TYPES.CONTEST,
-    existingContestant.category.contestId,
-    'edit'
-  );
-
-  if (!hasPermission && !hasCategoryPermission && !hasContestPermission) {
-    throw new Error('Contestant not found or you do not have access');
-  }
-
-  const fullContestant = await prisma.contestant.findUnique({
-    where: { id: contestantId },
-  });
-
-  const parsedOrder = order !== undefined ? Number(order) : fullContestant.order;
-
-  const updated = await prisma.contestant.update({
-    where: { id: contestantId },
-    data: {
-      name: name || fullContestant.name,
-      bio: bio !== undefined ? bio : fullContestant.bio,
-      photo: photoFile || fullContestant.photo,
-      order: parsedOrder,
-      contestantCode: contestantCode !== undefined 
-        ? (contestantCode && contestantCode.trim() !== '' 
-            ? contestantCode.trim().toUpperCase() 
-            : null)
-        : fullContestant.contestantCode,
-    },
-    include: {
-      category: {
-        select: {
-          id: true,
-          name: true,
-          contest: {
-            select: {
-              id: true,
-              title: true,
-            },
-          },
-        },
-      },
-    },
-  });
-
-  return updated;
-}
 
   /**
    * Delete contestant
