@@ -212,9 +212,8 @@ class ArkeselService {
     };
   }
 
-  /**
-   * Handle contestant code entry
-   */
+
+
   // async handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker) {
   //   if (userData === '0') {
   //     // Back to main menu
@@ -225,7 +224,7 @@ class ArkeselService {
   //   const code = userData.trim().toUpperCase();
 
   //   // Basic validation - codes should be alphanumeric, 3-10 characters
-  //   if (!/^[A-Z0-9]{3,10}$/i.test(code)) {
+  //   if (!/^[A-Z0-9]{1,10}$/i.test(code)) {
   //     const message = "Invalid code format.\n" +
   //       "Please enter a valid contestant code.\n\n" +
   //       "Example: BA001\n\n" +
@@ -254,6 +253,8 @@ class ArkeselService {
   //   }
 
   //   try {
+  //     console.log(`🔍 Looking up contestant code: ${code}`); // Debug log
+
   //     // Look up contestant by code with all necessary details
   //     const contestant = await prisma.contestant.findUnique({
   //       where: { contestantCode: code },
@@ -273,6 +274,8 @@ class ArkeselService {
   //         }
   //       }
   //     });
+
+  //     console.log(`📊 Database result for ${code}:`, contestant ? 'FOUND' : 'NOT FOUND'); // Debug log
 
   //     if (!contestant) {
   //       const message = `Code not found: ${code}\n\n` +
@@ -361,6 +364,8 @@ class ArkeselService {
   //     userResponseTracker.push({ ...currentState });
   //     cache.put(sessionID, userResponseTracker, 600000);
 
+  //     console.log(`✅ Code lookup successful - returning confirmation screen`); // Debug log
+
   //     return {
   //       userID,
   //       sessionID,
@@ -369,7 +374,7 @@ class ArkeselService {
   //       msisdn
   //     };
   //   } catch (error) {
-  //     console.error('Code entry error:', error);
+  //     console.error('❌ Code entry error:', error);
 
   //     const message = "An error occurred.\n" +
   //       "Please try again.\n\n" +
@@ -399,170 +404,75 @@ class ArkeselService {
   //   }
   // }
 
-  async handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker) {
-    if (userData === '0') {
-      // Back to main menu
-      return this.handleNewSession(sessionID, msisdn, userID, network);
-    }
+  /**
+ * Handle contestant code entry
+ */
+async handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker) {
+  if (userData === '0') {
+    // Back to main menu
+    return this.handleNewSession(sessionID, msisdn, userID, network);
+  }
 
-    // Clean and validate code format
-    const code = userData.trim().toUpperCase();
+  // ✅ NO VALIDATION - Accept any input, just clean it
+  const code = userData.trim().toUpperCase();
 
-    // Basic validation - codes should be alphanumeric, 3-10 characters
-    if (!/^[A-Z0-9]{1,10}$/i.test(code)) {
-      const message = "Invalid code format.\n" +
-        "Please enter a valid contestant code.\n\n" +
-        "Example: BA001\n\n" +
-        "0. Back to Menu";
+  // ✅ REMOVED FORMAT CHECK - Users can enter anything
+  // Only reject empty input
+  if (!code || code === '') {
+    const message = "Please enter a contestant code.\n\n" +
+      "Example: BA001 or MyCode123\n\n" +
+      "0. Back to Menu";
 
-      const currentState = {
-        sessionID,
-        userID,
-        level: 10,
-        msisdn,
-        message,
-        userData,
-        network,
-      };
+    const currentState = {
+      sessionID,
+      userID,
+      level: 10,
+      msisdn,
+      message,
+      userData,
+      network,
+    };
 
-      userResponseTracker.push({ ...currentState });
-      cache.put(sessionID, userResponseTracker, 600000);
+    userResponseTracker.push({ ...currentState });
+    cache.put(sessionID, userResponseTracker, 600000);
 
-      return {
-        userID,
-        sessionID,
-        message,
-        continueSession: true,
-        msisdn
-      };
-    }
+    return {
+      userID,
+      sessionID,
+      message,
+      continueSession: true,
+      msisdn
+    };
+  }
 
-    try {
-      console.log(`🔍 Looking up contestant code: ${code}`); // Debug log
+  try {
+    console.log(`🔍 Looking up contestant code: ${code}`);
 
-      // Look up contestant by code with all necessary details
-      const contestant = await prisma.contestant.findUnique({
-        where: { contestantCode: code },
-        include: {
-          category: {
-            include: {
-              contest: {
-                select: {
-                  id: true,
-                  title: true,
-                  votePrice: true,
-                  status: true,
-                  isPaused: true,
-                }
+    // Look up contestant by code with all necessary details
+    const contestant = await prisma.contestant.findUnique({
+      where: { contestantCode: code },
+      include: {
+        category: {
+          include: {
+            contest: {
+              select: {
+                id: true,
+                title: true,
+                votePrice: true,
+                status: true,
+                isPaused: true,
               }
             }
           }
         }
-      });
-
-      console.log(`📊 Database result for ${code}:`, contestant ? 'FOUND' : 'NOT FOUND'); // Debug log
-
-      if (!contestant) {
-        const message = `Code not found: ${code}\n\n` +
-          "Please check the code and try again.\n\n" +
-          "1. Try Again\n" +
-          "0. Back to Menu";
-
-        const currentState = {
-          sessionID,
-          userID,
-          level: 10,
-          msisdn,
-          message,
-          userData,
-          network,
-        };
-
-        userResponseTracker.push({ ...currentState });
-        cache.put(sessionID, userResponseTracker, 600000);
-
-        return {
-          userID,
-          sessionID,
-          message,
-          continueSession: true,
-          msisdn
-        };
       }
+    });
 
-      // Check if contest is active
-      const contest = contestant.category.contest;
-      if (contest.status !== 'ACTIVE' || contest.isPaused) {
-        const message = `Sorry, voting is currently closed for:\n` +
-          `${contest.title}\n\n` +
-          "1. Try Another Code\n" +
-          "0. Back to Menu";
+    console.log(`📊 Database result for ${code}:`, contestant ? 'FOUND' : 'NOT FOUND');
 
-        const currentState = {
-          sessionID,
-          userID,
-          level: 10,
-          msisdn,
-          message,
-          userData,
-          network,
-        };
-
-        userResponseTracker.push({ ...currentState });
-        cache.put(sessionID, userResponseTracker, 600000);
-
-        return {
-          userID,
-          sessionID,
-          message,
-          continueSession: true,
-          msisdn
-        };
-      }
-
-      // Show confirmation with full details
-      const message = `Vote for: ${contestant.name}\n\n` +
-        `Contest: ${contest.title}\n` +
-        `Category: ${contestant.category.name}\n` +
-        `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
-        `1. Continue\n` +
-        `0. Cancel`;
-
-      const currentState = {
-        sessionID,
-        userID,
-        level: 11, // Code confirmation level
-        msisdn,
-        message,
-        userData,
-        network,
-        contestantId: contestant.id,
-        contestantName: contestant.name,
-        contestantCode: code,
-        contestId: contest.id,
-        contestTitle: contest.title,
-        categoryId: contestant.category.id,
-        categoryName: contestant.category.name,
-        votePrice: contest.votePrice,
-      };
-
-      userResponseTracker.push({ ...currentState });
-      cache.put(sessionID, userResponseTracker, 600000);
-
-      console.log(`✅ Code lookup successful - returning confirmation screen`); // Debug log
-
-      return {
-        userID,
-        sessionID,
-        message,
-        continueSession: true,
-        msisdn
-      };
-    } catch (error) {
-      console.error('❌ Code entry error:', error);
-
-      const message = "An error occurred.\n" +
-        "Please try again.\n\n" +
+    if (!contestant) {
+      const message = `Code not found: ${code}\n\n` +
+        "Please check the code and try again.\n\n" +
         "1. Try Again\n" +
         "0. Back to Menu";
 
@@ -587,7 +497,105 @@ class ArkeselService {
         msisdn
       };
     }
+
+    // Check if contest is active
+    const contest = contestant.category.contest;
+    if (contest.status !== 'ACTIVE' || contest.isPaused) {
+      const message = `Sorry, voting is currently closed for:\n` +
+        `${contest.title}\n\n` +
+        "1. Try Another Code\n" +
+        "0. Back to Menu";
+
+      const currentState = {
+        sessionID,
+        userID,
+        level: 10,
+        msisdn,
+        message,
+        userData,
+        network,
+      };
+
+      userResponseTracker.push({ ...currentState });
+      cache.put(sessionID, userResponseTracker, 600000);
+
+      return {
+        userID,
+        sessionID,
+        message,
+        continueSession: true,
+        msisdn
+      };
+    }
+
+    // Show confirmation with full details
+    const message = `Vote for: ${contestant.name}\n\n` +
+      `Contest: ${contest.title}\n` +
+      `Category: ${contestant.category.name}\n` +
+      `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
+      `1. Continue\n` +
+      `0. Cancel`;
+
+    const currentState = {
+      sessionID,
+      userID,
+      level: 11, // Code confirmation level
+      msisdn,
+      message,
+      userData,
+      network,
+      contestantId: contestant.id,
+      contestantName: contestant.name,
+      contestantCode: code,
+      contestId: contest.id,
+      contestTitle: contest.title,
+      categoryId: contestant.category.id,
+      categoryName: contestant.category.name,
+      votePrice: contest.votePrice,
+    };
+
+    userResponseTracker.push({ ...currentState });
+    cache.put(sessionID, userResponseTracker, 600000);
+
+    console.log(`✅ Code lookup successful - returning confirmation screen`);
+
+    return {
+      userID,
+      sessionID,
+      message,
+      continueSession: true,
+      msisdn
+    };
+  } catch (error) {
+    console.error('❌ Code entry error:', error);
+
+    const message = "An error occurred.\n" +
+      "Please try again.\n\n" +
+      "1. Try Again\n" +
+      "0. Back to Menu";
+
+    const currentState = {
+      sessionID,
+      userID,
+      level: 10,
+      msisdn,
+      message,
+      userData,
+      network,
+    };
+
+    userResponseTracker.push({ ...currentState });
+    cache.put(sessionID, userResponseTracker, 600000);
+
+    return {
+      userID,
+      sessionID,
+      message,
+      continueSession: true,
+      msisdn
+    };
   }
+}
 
   /**
    * Handle code confirmation
@@ -650,173 +658,6 @@ class ArkeselService {
       msisdn
     };
   }
-
-
-  /**
- * Handle code amount entry and initiate payment
- */
-  // async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-  //   if (userData === '0') {
-  //     // Cancel - back to main menu
-  //     return this.handleNewSession(sessionID, msisdn, userID, network);
-  //   }
-
-  //   const voteCount = parseInt(userData);
-
-  //   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-  //     const message = `Invalid number of votes.\n` +
-  //       `Please enter 1-100.\n\n` +
-  //       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
-  //       `0. Cancel`;
-
-  //     return {
-  //       userID,
-  //       sessionID,
-  //       message,
-  //       continueSession: true,
-  //       msisdn
-  //     };
-  //   }
-
-  //   const amount = lastResponse.votePrice * voteCount;
-
-  //   // Store vote details for payment processing
-  //   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-
-  //   cache.put(uniqueRef, {
-  //     msisdn,
-  //     amount,
-  //     network,
-  //     contestId: lastResponse.contestId,
-  //     contestTitle: lastResponse.contestTitle,
-  //     categoryId: lastResponse.categoryId,
-  //     categoryName: lastResponse.categoryName,
-  //     contestantId: lastResponse.contestantId,
-  //     contestantName: lastResponse.contestantName,
-  //     contestantCode: lastResponse.contestantCode,
-  //     voteCount,
-  //     sessionID,
-  //     method: 'code-entry',
-  //   }, 600000);
-
-  //   const message = `Please approve GHS ${amount.toFixed(2)} payment.\n\n` +
-  //     `Voting for: ${lastResponse.contestantName}\n` +
-  //     `Contest: ${lastResponse.contestTitle}\n` +
-  //     `Category: ${lastResponse.categoryName}\n` +
-  //     `Votes: ${voteCount}\n` +
-  //     `Total: GHS ${amount.toFixed(2)}\n\n` +
-  //     `Approve on your phone.\n` +
-  //     `Ref: ${uniqueRef.substring(0, 12)}...`;
-
-  //   // ✨ Initiate payment after a short delay (fire and forget)
-  //   (async () => {
-  //     try {
-  //       // Wait 1.5-2 seconds to let user see the message
-  //       await new Promise(resolve => setTimeout(resolve, 2500)); // or 2000 for 2 seconds
-
-  //       console.log('💳 Initiating payment after delay...');
-  //       await this.initiatePayment(msisdn, amount, network, uniqueRef);
-  //       console.log('✅ Payment initiated');
-  //     } catch (err) {
-  //       console.error('Payment initiation error:', err);
-  //     }
-  //   })();
-
-  //   // Return immediately to show message and end session
-  //   return {
-  //     userID,
-  //     sessionID,
-  //     message,
-  //     continueSession: false,
-  //     msisdn
-  //   };
-  // }
-
-
-
-// async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-//   if (userData === '0') {
-//     return this.handleNewSession(sessionID, msisdn, userID, network);
-//   }
-
-//   const voteCount = parseInt(userData);
-
-//   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-//     const message = `Invalid number of votes.\n` +
-//       `Please enter 1-100.\n\n` +
-//       `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
-//       `0. Cancel`;
-
-//     return {
-//       userID,
-//       sessionID,
-//       message,
-//       continueSession: true,
-//       msisdn
-//     };
-//   }
-
-//   const amount = lastResponse.votePrice * voteCount;
-//   const uniqueRef = `VOTE_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-
-//   // Store vote details for payment processing
-//   cache.put(uniqueRef, {
-//     msisdn,
-//     amount,
-//     network,
-//     contestId: lastResponse.contestId,
-//     contestTitle: lastResponse.contestTitle,
-//     categoryId: lastResponse.categoryId,
-//     categoryName: lastResponse.categoryName,
-//     contestantId: lastResponse.contestantId,
-//     contestantName: lastResponse.contestantName,
-//     contestantCode: lastResponse.contestantCode,
-//     voteCount,
-//     sessionID,
-//     method: 'code-entry',
-//   }, 600000);
-
-//   const message = `Processing payment...\n\n` +
-//     `Voting for: ${lastResponse.contestantName}\n` +
-//     `Contest: ${lastResponse.contestTitle}\n` +
-//     `Votes: ${voteCount}\n` +
-//     `Amount: GHS ${amount.toFixed(2)}\n\n` +
-//     `Approve on your phone.\n` +
-//     `Ref: ${uniqueRef.substring(0, 12)}...`;
-
-//   console.log('💳 Starting background payment with minimal session delay...');
-
-//   // Background thread - calls API immediately after minimal delay
-//   (async () => {
-//     try {
-//       // Minimal delay to let USSD message display
-//       const minDelay = 1000; // Just 1 second
-//       console.log(`⏳ Waiting ${minDelay}ms for USSD message to display...`);
-//       await new Promise(resolve => setTimeout(resolve, minDelay));
-      
-//       console.log('📞 Now calling AppsNmobile API...');
-//       await appsnmobileService.initiatePayment({
-//         phoneNumber: msisdn,
-//         amount: amount,
-//         reference: uniqueRef,
-//         description: `Vote ${lastResponse.contestantName}`
-//       });
-      
-//       console.log('✅ Background payment request completed');
-//     } catch (err) {
-//       console.error('❌ Background payment error:', err);
-//     }
-//   })();
-
-//   // Return immediately to end USSD session quickly
-//   return {
-//     userID,
-//     sessionID,
-//     message,
-//     continueSession: false,
-//     msisdn
-//   };
-// }
 
 
 async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
