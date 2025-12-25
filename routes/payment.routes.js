@@ -214,5 +214,28 @@ router.post('/manual-complete/:reference', async (req, res) => {
   }
 });
 
+router.get('/my-ip', async (req, res) => {
+  try {
+    const axios = require('axios');
+    const { HttpsProxyAgent } = require('https-proxy-agent');
+    
+    const proxyUrl = process.env.QUOTAGUARDSTATIC_URL;
+    const httpsAgent = new HttpsProxyAgent(proxyUrl);
+    
+    const response = await axios.get('https://api.ipify.org?format=json', {
+      httpsAgent,
+      timeout: 10000
+    });
+    
+    res.json({
+      staticIP: response.data.ip,
+      message: `Whitelist this IP in AppsNmobile: ${response.data.ip}`,
+      proxyUrl: proxyUrl ? 'Configured ✅' : 'Not configured ❌'
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 
 module.exports = router;
