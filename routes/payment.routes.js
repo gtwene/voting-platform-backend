@@ -152,6 +152,44 @@ router.get('/arkesel/shortcode', PaymentController.getArkeselShortcode);
 
 
 
+
+// Add this route BEFORE any routes with :id parameters
+router.get('/my-ip', async (req, res) => {
+  try {
+    const proxyUrl = process.env.QUOTAGUARDSTATIC_URL;
+    
+    if (!proxyUrl) {
+      return res.json({
+        error: 'No proxy configured',
+        message: 'QUOTAGUARDSTATIC_URL not found'
+      });
+    }
+    
+    const httpsAgent = new HttpsProxyAgent(proxyUrl);
+    
+    const response = await axios.get('https://api.ipify.org?format=json', {
+      httpsAgent,
+      timeout: 10000
+    });
+    
+    res.json({
+      staticIP: response.data.ip,
+      message: `✅ Whitelist this IP in AppsNmobile: ${response.data.ip}`,
+      proxyConfigured: true,
+      proxyUrl: proxyUrl.includes('@') ? 'Configured (hidden for security)' : proxyUrl
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      error: error.message,
+      staticIP: null,
+      message: 'Failed to detect IP'
+    });
+  }
+});
+
+// ... rest of your routes
+
+
 router.get(
   '/:id',
   validators.uuidParam,
@@ -216,28 +254,7 @@ router.post('/manual-complete/:reference', async (req, res) => {
   }
 });
 
-router.get('/my-ip', async (req, res) => {
-  try {
-    const axios = require('axios');
-    const { HttpsProxyAgent } = require('https-proxy-agent');
-    
-    const proxyUrl = process.env.QUOTAGUARDSTATIC_URL;
-    const httpsAgent = new HttpsProxyAgent(proxyUrl);
-    
-    const response = await axios.get('https://api.ipify.org?format=json', {
-      httpsAgent,
-      timeout: 10000
-    });
-    
-    res.json({
-      staticIP: response.data.ip,
-      message: `Whitelist this IP in AppsNmobile: ${response.data.ip}`,
-      proxyUrl: proxyUrl ? 'Configured ✅' : 'Not configured ❌'
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
+
 
 
 module.exports = router;
