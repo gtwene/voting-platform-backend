@@ -105,6 +105,8 @@ const { protect } = require('../middlewares/auth.middlewares');
 const { isCompanyAdmin } = require('../middlewares/role.middleware');
 const validate = require('../middlewares/validation.middleware');
 const { validators } = require('../utils/validators');
+const axios = require('axios');
+const { HttpsProxyAgent } = require('https-proxy-agent');
 
 /**
  * ============================================
