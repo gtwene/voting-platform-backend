@@ -857,13 +857,18 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     console.log('✅ Payment initialized:', result.reference);
 
     const amount = lastResponse.votePrice * voteCount;
-    const message = `Processing payment...\n\n` +
-      `Voting for: ${lastResponse.contestantName}\n` +
-      `Contest: ${lastResponse.contestTitle}\n` +
-      `Votes: ${voteCount}\n` +
-      `Amount: GHS ${amount.toFixed(2)}\n\n` +
-      `Approve on your phone.\n` +
-      `Ref: ${result.reference.substring(0, 12)}...`;
+    const message = `Payment: GHS ${amount.toFixed(2)}\n\n` +
+      `${lastResponse.contestantName}\n` +
+      `Votes: ${voteCount}\n\n` +
+      `Approve payment on your phone.\n\n` +
+      `Ref: ${result.reference.substring(0, 15)}`;
+    // const message = `Processing payment...\n\n` +
+    //   `Voting for: ${lastResponse.contestantName}\n` +
+    //   `Contest: ${lastResponse.contestTitle}\n` +
+    //   `Votes: ${voteCount}\n` +
+    //   `Amount: GHS ${amount.toFixed(2)}\n\n` +
+    //   `Approve on your phone.\n` +
+    //   `Ref: ${result.reference.substring(0, 12)}...`;
 
     return {
       userID,
