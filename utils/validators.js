@@ -385,7 +385,7 @@ const validators = {
       .withMessage('Page must be a positive integer'),
     query('pageSize')
       .optional()
-      .isInt({ min: 1, max: 1000 })
+      .isInt({ min: 1, max: 10000 })
       .withMessage('Page size must be between 1 and 100'),
   ],
 
