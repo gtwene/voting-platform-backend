@@ -224,6 +224,61 @@ class VoteController {
   //     next(error);
   //   }
   // }
+
+
+  /**
+ * Delete a single vote
+ * DELETE /api/votes/:id
+ */
+static async deleteVote(req, res, next) {
+  try {
+    const result = await VoteService.deleteVote(
+      req.params.id,
+      req.user.id,
+      req.user.role
+    );
+    return ApiResponse.success(res, 200, result.message, result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Bulk delete votes
+ * POST /api/votes/bulk-delete
+ * Body: { contestId?, contestantId?, status?, ids?: [] }
+ */
+static async bulkDeleteVotes(req, res, next) {
+  try {
+    const result = await VoteService.bulkDeleteVotes(
+      req.body,
+      req.user.id,
+      req.user.role
+    );
+    return ApiResponse.success(res, 200, result.message, result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Recalculate vote counts for a contest
+ * POST /api/votes/contest/:contestId/recalculate
+ */
+static async recalculateVoteCounts(req, res, next) {
+  try {
+    const result = await VoteService.recalculateVoteCounts(
+      req.params.contestId,
+      req.user.id,
+      req.user.role
+    );
+    return ApiResponse.success(res, 200, result.message, result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+
 }
 
 module.exports = VoteController;

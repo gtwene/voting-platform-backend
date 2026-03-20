@@ -92,5 +92,39 @@ router.get(
 );
 
 
+/**
+ * @route   POST /api/votes/contest/:contestId/recalculate
+ * @desc    Recalculate all contestant vote counts (fix drift without deleting)
+ * @access  Company Admin
+ */
+router.post(
+  '/contest/:contestId/recalculate',
+  validators.contestIdParam,
+  validate,
+  VoteController.recalculateVoteCounts
+);
+
+/**
+ * @route   POST /api/votes/bulk-delete
+ * @desc    Bulk delete votes by filter { contestId, contestantId, status, ids }
+ * @access  Company Admin
+ */
+router.post(
+  '/bulk-delete',
+  VoteController.bulkDeleteVotes
+);
+
+/**
+ * @route   DELETE /api/votes/:id
+ * @desc    Delete a single vote
+ * @access  Company Admin
+ */
+router.delete(
+  '/:id',
+  validators.uuidParam,
+  validate,
+  VoteController.deleteVote
+);
+
 
 module.exports = router;

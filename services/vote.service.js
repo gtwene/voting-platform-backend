@@ -465,6 +465,152 @@ class VoteService {
     return dailyVotes;
   }
 
+
+  /**
+ * Delete a specific vote and correct contestant voteCount
+ * @param {String} voteId - Vote ID to delete
+ * @param {String} userId - Admin user ID
+ * @param {String} userRole - Must be SUPER_ADMIN or contest owner
+ */
+/**
+ * Delete a single vote and correct contestant voteCount
+ */
+static async deleteVote(voteId, userId, userRole) {
+  const vote = await prisma.vote.findUnique({
+    where: { id: voteId },
+    include: { contestant: true, contest: true },
+  });
+
+  if (!vote) throw new Error('Vote not found');
+
+  if (userRole !== USER_ROLES.SUPER_ADMIN) {
+    const contest = await prisma.contest.findFirst({
+      where: { id: vote.contestId, userId },
+    });
+    if (!contest) throw new Error('You do not have access to delete this vote');
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.payment.deleteMany({ where: { voteId } });
+    await tx.vote.delete({ where: { id: voteId } });
+
+    const realCount = await tx.vote.aggregate({
+      where: { contestantId: vote.contestantId, status: 'COMPLETED' },
+      _sum: { voteCount: true },
+    });
+
+    await tx.contestant.update({
+      where: { id: vote.contestantId },
+      data: { voteCount: realCount._sum.voteCount || 0 },
+    });
+  });
+
+  return {
+    message: 'Vote deleted and contestant count recalculated',
+    deletedVoteCount: vote.voteCount,
+    contestantId: vote.contestantId,
+  };
+}
+
+/**
+ * Bulk delete votes by filter and recalculate affected contestants
+ */
+static async bulkDeleteVotes(filters, userId, userRole) {
+  const { contestId, contestantId, status, ids } = filters;
+
+  if (userRole !== USER_ROLES.SUPER_ADMIN) {
+    if (!contestId) throw new Error('contestId is required');
+    const contest = await prisma.contest.findFirst({
+      where: { id: contestId, userId },
+    });
+    if (!contest) throw new Error('You do not have access to this contest');
+  }
+
+  const where = {};
+  if (ids?.length)  where.id = { in: ids };
+  if (contestId)    where.contestId = contestId;
+  if (contestantId) where.contestantId = contestantId;
+  if (status)       where.status = status;
+
+  if (Object.keys(where).length === 0) {
+    throw new Error('At least one filter is required for bulk delete');
+  }
+
+  // Preview what will be deleted
+  const votesToDelete = await prisma.vote.findMany({
+    where,
+    select: { id: true, contestantId: true, voteCount: true },
+  });
+
+  if (votesToDelete.length === 0) throw new Error('No votes found matching the filters');
+
+  const affectedContestantIds = [...new Set(votesToDelete.map(v => v.contestantId))];
+  const totalVotesRemoved = votesToDelete.reduce((sum, v) => sum + (v.voteCount || 0), 0);
+  const voteIds = votesToDelete.map(v => v.id);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.payment.deleteMany({ where: { voteId: { in: voteIds } } });
+    await tx.vote.deleteMany({ where: { id: { in: voteIds } } });
+
+    for (const cId of affectedContestantIds) {
+      const realCount = await tx.vote.aggregate({
+        where: { contestantId: cId, status: 'COMPLETED' },
+        _sum: { voteCount: true },
+      });
+      await tx.contestant.update({
+        where: { id: cId },
+        data: { voteCount: realCount._sum.voteCount || 0 },
+      });
+    }
+  });
+
+  return {
+    message: 'Bulk delete complete',
+    votesDeleted: votesToDelete.length,
+    totalVotesRemoved,
+    affectedContestants: affectedContestantIds.length,
+  };
+}
+
+/**
+ * Recalculate all contestant vote counts for a contest (no deletion)
+ */
+static async recalculateVoteCounts(contestId, userId, userRole) {
+  if (userRole !== USER_ROLES.SUPER_ADMIN) {
+    const contest = await prisma.contest.findFirst({
+      where: { id: contestId, userId },
+    });
+    if (!contest) throw new Error('Contest not found or no access');
+  }
+
+  const contestants = await prisma.contestant.findMany({
+    where: { category: { contestId } },
+    select: { id: true, name: true, voteCount: true },
+  });
+
+  const updates = await Promise.all(
+    contestants.map(async ({ id, name, voteCount: oldCount }) => {
+      const result = await prisma.vote.aggregate({
+        where: { contestantId: id, status: 'COMPLETED' },
+        _sum: { voteCount: true },
+      });
+      const corrected = result._sum.voteCount || 0;
+
+      await prisma.contestant.update({
+        where: { id },
+        data: { voteCount: corrected },
+      });
+
+      return { contestantId: id, name, before: oldCount, after: corrected };
+    })
+  );
+
+  return {
+    message: 'Vote counts recalculated successfully',
+    contestants: updates,
+  };
+}
+
 }
 
 module.exports = VoteService;
