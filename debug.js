@@ -2,49 +2,68 @@ const prisma = require('./config/database');
 
 async function fixOwnership() {
   try {
-    console.log('🔧 Starting ownership fix...');
+    console.log('🔧 Starting targeted ownership fix...');
 
-    // The correct owner of AHASS host
     const correctUserId = '56378c8d-ec68-4b6f-8410-2df83ac6d8f5'; // annorbaahgideon@gmail.com
-    const wrongUserId   = 'fb8abf7f-6d29-4d7a-92ef-0c0a8fefb576'; // unknown user who created the contests
+    const ahassContestId = 'a97168c5-f40e-4c32-b3ac-06ea861d7d7d'; // AHASS EMINENCE AWARDS 2026
 
-    // 1. Show what we are about to fix
-    const contests = await prisma.contest.findMany({
-      where: { userId: wrongUserId },
+    // ── Step 1: Preview before changing anything ──────────────────────
+    console.log('\n📋 BEFORE:');
+
+    const contest = await prisma.contest.findUnique({
+      where: { id: ahassContestId },
       select: { id: true, title: true, userId: true },
     });
-    console.log('📋 Contests to reassign:', JSON.stringify(contests, null, 2));
+    console.log('Contest:', JSON.stringify(contest, null, 2));
 
-    // 2. Fix contests
-    const fixedContests = await prisma.contest.updateMany({
-      where: { userId: wrongUserId },
+    const categories = await prisma.category.findMany({
+      where: { contestId: ahassContestId },
+      select: { id: true, name: true, userId: true },
+    });
+    console.log(`Categories (${categories.length}):`, JSON.stringify(categories, null, 2));
+
+    const contestants = await prisma.contestant.findMany({
+      where: { category: { contestId: ahassContestId } },
+      select: { id: true, name: true, userId: true },
+    });
+    console.log(`Contestants (${contestants.length}):`, JSON.stringify(contestants, null, 2));
+
+    // ── Step 2: Fix the contest ───────────────────────────────────────
+    await prisma.contest.update({
+      where: { id: ahassContestId },
       data:  { userId: correctUserId },
     });
-    console.log(`✅ Fixed ${fixedContests.count} contests`);
+    console.log('\n✅ Contest ownership updated');
 
-    // 3. Fix categories
-    const fixedCategories = await prisma.category.updateMany({
-      where: { userId: wrongUserId },
-      data:  { userId: correctUserId },
-    });
-    console.log(`✅ Fixed ${fixedCategories.count} categories`);
+    // ── Step 3: Fix categories belonging to this contest ─────────────
+    const categoryIds = categories.map(c => c.id);
+    if (categoryIds.length > 0) {
+      const fixedCats = await prisma.category.updateMany({
+        where: { id: { in: categoryIds } },
+        data:  { userId: correctUserId },
+      });
+      console.log(`✅ Fixed ${fixedCats.count} categories`);
+    }
 
-    // 4. Fix contestants
-    const fixedContestants = await prisma.contestant.updateMany({
-      where: { userId: wrongUserId },
-      data:  { userId: correctUserId },
-    });
-    console.log(`✅ Fixed ${fixedContestants.count} contestants`);
+    // ── Step 4: Fix contestants belonging to this contest ─────────────
+    const contestantIds = contestants.map(c => c.id);
+    if (contestantIds.length > 0) {
+      const fixedContestants = await prisma.contestant.updateMany({
+        where: { id: { in: contestantIds } },
+        data:  { userId: correctUserId },
+      });
+      console.log(`✅ Fixed ${fixedContestants.count} contestants`);
+    }
 
-    // 5. Verify — show contests now owned by correct user
+    // ── Step 5: Verify ────────────────────────────────────────────────
+    console.log('\n📋 AFTER — Contests now owned by annorbaahgideon@gmail.com:');
     const verified = await prisma.contest.findMany({
       where: { userId: correctUserId },
       select: { id: true, title: true },
     });
-    console.log('✅ Contests now owned by annorbaahgideon@gmail.com:');
     console.log(JSON.stringify(verified, null, 2));
 
-    console.log('🎉 Done!');
+    console.log('\n🎉 Done! annorbaahgideon@gmail.com now owns the AHASS contest.');
 
   } catch (e) {
     console.error('❌ Error:', e.message);
