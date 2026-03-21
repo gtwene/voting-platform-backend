@@ -1,4 +1,5 @@
 const SnapshotService = require('../services/snapshot.service');
+const prisma = require('../config/database');
 
 class SnapshotController {
 
