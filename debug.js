@@ -2,102 +2,87 @@ const prisma = require('./config/database');
 
 async function fixWrongContests() {
   try {
-    console.log('🔍 Finding real owners of the 3 wrong contests...\n');
+    console.log('🔧 Fixing wrong contest owners...\n');
 
-    // The 3 contests that should NOT belong to annorbaahgideon
-    const wrongContestIds = [
-      '4624dcfb-5f23-414a-981d-0179dd79743a', // Oti Region RNMA prestigious Award 2026
-      '5144c6a8-0b9c-4b01-8904-797e1b989d6e', // HIGH SCHOOL MUSIC AWARDS
-      'bd627406-f40a-4cc7-8953-d9e6dfed703c', // MR CULTURE GHANA
+    const fixes = [
+      {
+        contestId: '4624dcfb-5f23-414a-981d-0179dd79743a',
+        title:     'Oti Region RNMA prestigious Award 2026',
+        realOwner: '04151377-e295-4570-b8d0-9996f172faf1',
+      },
+      {
+        contestId: '5144c6a8-0b9c-4b01-8904-797e1b989d6e',
+        title:     'HIGH SCHOOL MUSIC AWARDS',
+        realOwner: 'fa869cad-d1c9-425f-a24c-10bfbd93c499',
+      },
+      {
+        contestId: 'bd627406-f40a-4cc7-8953-d9e6dfed703c',
+        title:     'MR CULTURE GHANA',
+        realOwner: 'cc86dad6-8361-4e96-b5f7-37d78ee3ecd0',
+      },
     ];
 
-    // Find the hosts for each of these contests
-    // The host's userId is the real owner
-    for (const contestId of wrongContestIds) {
-      const contest = await prisma.contest.findUnique({
-        where: { id: contestId },
-        include: {
-          host: {
-            select: { id: true, name: true, userId: true },
-          },
-        },
-      });
+    for (const fix of fixes) {
+      console.log(`Processing: "${fix.title}"`);
 
-      console.log(`Contest: "${contest.title}"`);
-      console.log(`  Current userId: ${contest.userId}`);
-      console.log(`  Host: ${contest.host?.name}`);
-      console.log(`  Host's real owner (userId): ${contest.host?.userId}`);
-      console.log(`  Match: ${contest.userId === contest.host?.userId ? '✅ Already correct' : '❌ MISMATCH - needs fix'}`);
-      console.log('');
-    }
-
-    // Now fix them — reassign each contest to its host's real owner
-    console.log('🔧 Fixing ownership...\n');
-
-    for (const contestId of wrongContestIds) {
-      const contest = await prisma.contest.findUnique({
-        where: { id: contestId },
-        include: {
-          host: { select: { userId: true, name: true } },
-          categories: {
-            select: { id: true },
-            include: { contestants: { select: { id: true } } },
-          },
-        },
-      });
-
-      const realOwnerId = contest.host?.userId;
-      if (!realOwnerId) {
-        console.log(`⚠️  Skipping "${contest.title}" — no host found`);
-        continue;
-      }
-
-      if (contest.userId === realOwnerId) {
-        console.log(`✅ "${contest.title}" already correct — skipping`);
-        continue;
-      }
-
-      // Fix contest
+      // 1. Fix contest
       await prisma.contest.update({
-        where: { id: contestId },
-        data:  { userId: realOwnerId },
+        where: { id: fix.contestId },
+        data:  { userId: fix.realOwner },
       });
+      console.log(`  ✅ Contest reassigned`);
 
-      // Fix categories
-      const categoryIds = contest.categories.map(c => c.id);
+      // 2. Get categories for this contest
+      const categories = await prisma.category.findMany({
+        where: { contestId: fix.contestId },
+        select: { id: true },
+      });
+      const categoryIds = categories.map(c => c.id);
+
       if (categoryIds.length > 0) {
         await prisma.category.updateMany({
           where: { id: { in: categoryIds } },
-          data:  { userId: realOwnerId },
+          data:  { userId: fix.realOwner },
         });
+        console.log(`  ✅ ${categoryIds.length} categories reassigned`);
       }
 
-      // Fix contestants
-      const contestantIds = contest.categories.flatMap(c =>
-        c.contestants.map(ct => ct.id)
-      );
-      if (contestantIds.length > 0) {
-        await prisma.contestant.updateMany({
-          where: { id: { in: contestantIds } },
-          data:  { userId: realOwnerId },
+      // 3. Get contestants for these categories
+      if (categoryIds.length > 0) {
+        const contestants = await prisma.contestant.findMany({
+          where: { categoryId: { in: categoryIds } },
+          select: { id: true },
         });
+        const contestantIds = contestants.map(c => c.id);
+
+        if (contestantIds.length > 0) {
+          await prisma.contestant.updateMany({
+            where: { id: { in: contestantIds } },
+            data:  { userId: fix.realOwner },
+          });
+          console.log(`  ✅ ${contestantIds.length} contestants reassigned`);
+        }
       }
 
-      console.log(`✅ Fixed "${contest.title}" → reassigned to host owner ${realOwnerId}`);
+      console.log('');
     }
 
     // Final verification
-    console.log('\n📋 FINAL — Contests now owned by annorbaahgideon@gmail.com (56378c8d):');
+    console.log('📋 FINAL — Contests now owned by annorbaahgideon@gmail.com:');
     const remaining = await prisma.contest.findMany({
       where: { userId: '56378c8d-ec68-4b6f-8410-2df83ac6d8f5' },
       select: { id: true, title: true },
     });
     console.log(JSON.stringify(remaining, null, 2));
-    console.log(`\n✅ Should now show only 1 contest (AHASS)`);
+
+    if (remaining.length === 1) {
+      console.log('\n🎉 Perfect! Only 1 contest remains — AHASS EMINENCE AWARDS 2026');
+    } else {
+      console.log(`\n⚠️  ${remaining.length} contests remain — check above`);
+    }
 
   } catch (e) {
     console.error('❌ Error:', e.message);
-    console.error(e.stack);
   } finally {
     await prisma.$disconnect();
     process.exit();
