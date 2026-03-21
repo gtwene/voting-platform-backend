@@ -1,47 +1,57 @@
 const prisma = require('./config/database');
 
-async function debug() {
+async function fixOwnership() {
   try {
-    // 1. Check the specific contest
-    const contest = await prisma.$queryRaw`
-      SELECT id, title, userId, status FROM contests 
-      WHERE id = 'a97168c5-f40e-4c32-b3ac-06ea861d7d7d'
-    `;
-    console.log('1. Contest:', JSON.stringify(contest, null, 2));
+    console.log('🔧 Starting ownership fix...');
 
-    // 2. Check all users with relevant emails
-    const users = await prisma.$queryRaw`
-      SELECT id, email, role FROM users 
-      WHERE email LIKE '%gideon%' 
-         OR email LIKE '%baah%' 
-         OR email LIKE '%annor%'
-    `;
-    console.log('2. Users:', JSON.stringify(users, null, 2));
+    // The correct owner of AHASS host
+    const correctUserId = '56378c8d-ec68-4b6f-8410-2df83ac6d8f5'; // annorbaahgideon@gmail.com
+    const wrongUserId   = 'fb8abf7f-6d29-4d7a-92ef-0c0a8fefb576'; // unknown user who created the contests
 
-    // 3. Check all contests and who owns them
-    const allContests = await prisma.$queryRaw`
-      SELECT id, title, userId, status FROM contests
-    `;
-    console.log('3. All Contests:', JSON.stringify(allContests, null, 2));
+    // 1. Show what we are about to fix
+    const contests = await prisma.contest.findMany({
+      where: { userId: wrongUserId },
+      select: { id: true, title: true, userId: true },
+    });
+    console.log('📋 Contests to reassign:', JSON.stringify(contests, null, 2));
 
-    // 4. Check if manual_vote_logs table exists
-    const tables = await prisma.$queryRaw`
-      SHOW TABLES LIKE '%manual%'
-    `;
-    console.log('4. Manual tables:', JSON.stringify(tables, null, 2));
+    // 2. Fix contests
+    const fixedContests = await prisma.contest.updateMany({
+      where: { userId: wrongUserId },
+      data:  { userId: correctUserId },
+    });
+    console.log(`✅ Fixed ${fixedContests.count} contests`);
 
-    // 5. Check all hosts and who owns them
-    const hosts = await prisma.$queryRaw`
-      SELECT id, name, userId FROM hosts
-    `;
-    console.log('5. All Hosts:', JSON.stringify(hosts, null, 2));
+    // 3. Fix categories
+    const fixedCategories = await prisma.category.updateMany({
+      where: { userId: wrongUserId },
+      data:  { userId: correctUserId },
+    });
+    console.log(`✅ Fixed ${fixedCategories.count} categories`);
+
+    // 4. Fix contestants
+    const fixedContestants = await prisma.contestant.updateMany({
+      where: { userId: wrongUserId },
+      data:  { userId: correctUserId },
+    });
+    console.log(`✅ Fixed ${fixedContestants.count} contestants`);
+
+    // 5. Verify — show contests now owned by correct user
+    const verified = await prisma.contest.findMany({
+      where: { userId: correctUserId },
+      select: { id: true, title: true },
+    });
+    console.log('✅ Contests now owned by annorbaahgideon@gmail.com:');
+    console.log(JSON.stringify(verified, null, 2));
+
+    console.log('🎉 Done!');
 
   } catch (e) {
-    console.error('Error:', e.message);
+    console.error('❌ Error:', e.message);
   } finally {
     await prisma.$disconnect();
     process.exit();
   }
 }
 
-debug();
+fixOwnership();
