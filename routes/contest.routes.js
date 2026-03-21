@@ -58,6 +58,13 @@ router.get(
   ContestController.getContestStats
 );
 
+
+router.get(
+  '/:id/results',
+  isCompanyAdmin,          // Company Admin + Super Admin can access
+  ContestController.getContestResults
+);
+
 // Get contest by ID (with ownership check)
 router.get(
   '/:id',

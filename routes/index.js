@@ -12,6 +12,7 @@ const voteRoutes = require('./vote.routes');
 const paymentRoutes = require('./payment.routes');
 const permissionRoutes = require('./permission.routes'); // ✅ ADD THIS
 const analyticsRoutes = require('./analytics.routes')
+const snapshotRoutes = require('./snapshot.routes');
 const testRoutes = require('./test.routes');
 
 // Mount routes
@@ -24,7 +25,8 @@ router.use('/contestants', contestantRoutes);
 router.use('/votes', voteRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/permissions', permissionRoutes); // ✅ ADD THIS
-router.use('/analytics', analyticsRoutes);  
+router.use('/analytics', analyticsRoutes);
+router.use('/snapshots', snapshotRoutes);  
 router.use('/test', testRoutes);
 
 // API info route

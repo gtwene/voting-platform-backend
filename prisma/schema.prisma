@@ -180,6 +180,7 @@ model Contest {
   votes           Vote[]
   payments        Payment[]
   manualVoteLogs      ManualVoteLog[]
+  snapshots       VoteSnapshot[]
   
   @@index([hostId])
   @@index([userId])
@@ -349,4 +350,25 @@ model Payment {
   @@index([status])
   @@index([createdAt])
   @@map("payments")
+}
+
+model VoteSnapshot {
+  id          String   @id @default(uuid())
+  contestId   String
+  label       String   // e.g. "Hourly - 2026-03-21 14:00" or "Manual - Before bulk complete"
+  takenBy     String?  // userId if manual, null if automatic
+  takenAt     DateTime @default(now())
+  isAutomatic Boolean  @default(true)
+  note        String?  @db.Text // optional note when taking manual snapshot
+
+  // Snapshot data — JSON array of { contestantId, name, categoryId, categoryName, voteCount }
+  data        Json
+
+  // Relations
+  contest     Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@index([contestId])
+  @@index([takenAt])
+  @@index([isAutomatic])
+  @@map("vote_snapshots")
 }

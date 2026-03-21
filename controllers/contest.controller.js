@@ -231,6 +231,22 @@ static async getPublicContests(req, res, next) {
       next(error);
     }
   }
+
+
+  static async getContestResults(req, res) {
+  try {
+    const contest = await ContestService.getContestResults(
+      req.params.id,
+      req.user.id,
+      req.user.role
+    );
+    return res.json({ success: true, data: contest });
+  } catch (error) {
+    return res.status(error.message.includes('not found') ? 404 : 500)
+      .json({ success: false, message: error.message });
+  }
+}
+ 
 }
 
 module.exports = ContestController;

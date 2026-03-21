@@ -765,6 +765,92 @@ static async getPublicContest(contestId) {
     return updatedContest;
   }
 
+
+
+  // ─────────────────────────────────────────────────────────────────────────────
+// ADD THIS METHOD to ContestService class in contest.service.js
+// Place it right after the getPublicContest method
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Get contest results for admin dashboard
+ * Bypasses: status check, endDate check, showResults restriction
+ * Only accessible to authenticated admins who own the contest
+ */
+static async getContestResults(contestId, userId, userRole = null) {
+  // Build where clause based on role
+  const where = userRole === ROLES.SUPER_ADMIN
+    ? { id: contestId }
+    : { id: contestId, userId };
+
+  // If not super admin, check ownership first
+  if (userRole !== ROLES.SUPER_ADMIN) {
+    const owned = await prisma.contest.findFirst({ where });
+    if (!owned) {
+      // Check delegated permission
+      const hasPermission = await PermissionService.hasPermission(
+        userId, RESOURCE_TYPES.CONTEST, contestId, 'view'
+      );
+      if (!hasPermission) {
+        throw new Error('Contest not found or you do not have access');
+      }
+    }
+  }
+
+  // Fetch contest with all categories and contestants
+  const contest = await prisma.contest.findUnique({
+    where: { id: contestId },
+    include: {
+      host: {
+        select: { id: true, name: true, logo: true, description: true },
+      },
+      categories: {
+        where: { contestants: { some: {} } },
+        include: {
+          contestants: {
+            select: {
+              id: true, name: true, photo: true, bio: true,
+              order: true, contestantCode: true,
+              categoryId: true, userId: true,
+            },
+            orderBy: { order: 'asc' },
+          },
+        },
+        orderBy: { order: 'asc' },
+      },
+    },
+  });
+
+  if (!contest) throw new Error('Contest not found');
+
+  // Calculate real-time vote counts (same as getPublicContest)
+  const contestantIds = contest.categories.flatMap(
+    cat => cat.contestants.map(c => c.id)
+  );
+
+  const voteAggregates = await prisma.vote.groupBy({
+    by: ['contestantId'],
+    where: {
+      contestantId: { in: contestantIds },
+      status: 'COMPLETED',
+    },
+    _sum: { voteCount: true },
+  });
+
+  const voteCountMap = new Map(
+    voteAggregates.map(v => [v.contestantId, v._sum.voteCount || 0])
+  );
+
+  // Always attach vote counts — no showResults restriction here
+  contest.categories.forEach(category => {
+    category.contestants.forEach(contestant => {
+      contestant.voteCount = voteCountMap.get(contestant.id) || 0;
+    });
+  });
+
+  return contest;
+}
+
   /**
    * ✅ MODIFY: Delete contest
    */
