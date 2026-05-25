@@ -74,4 +74,8 @@ router.post(
   AuthController.logout
 );
 
+router.post('/forgot-password', validators.forgotPassword, validate, AuthController.forgotPassword);
+router.post('/verify-reset-otp', validators.verifyResetOtp, validate, AuthController.verifyResetOtp);
+router.post('/reset-password', validators.resetPassword, validate, AuthController.resetPassword);
+
 module.exports = router;

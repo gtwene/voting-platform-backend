@@ -491,50 +491,115 @@ class AuthService {
    * @param {String} email - User email
    * @param {String} phone - User phone (for verification)
    */
-  static async requestPasswordReset(email, phone) {
-    const user = await prisma.user.findFirst({
-      where: {
-        email,
-        phone,
-      },
-    });
+  static async forgotPassword(phone) {
+  const user = await prisma.user.findFirst({ where: { phone } });
 
-    if (!user) {
-      // Return generic message for security (don't reveal if user exists)
-      return { message: 'If an account exists, a password reset code has been sent.' };
+  if (!user) {
+    return { message: 'If an account with that phone number exists, a reset code has been sent.' };
+  }
+
+  const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const resetCodeExpiry = new Date(Date.now() + 15 * 60 * 1000);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { resetCode, resetCodeExpiry, resetCodeVerified: false },
+  });
+
+  try {
+    const formattedPhone = smsService.formatPhoneNumber(phone);
+    if (formattedPhone) {
+      const userName = `${user.firstName} ${user.lastName}`;
+      const message = `eBallot Box Password Reset\n\nHello ${userName},\n\nYour OTP reset code is: ${resetCode}\n\nThis code expires in 15 minutes. Do not share it with anyone.\n\nIf you did not request this, please ignore.\n\neBallot Box Team`;
+      await smsService.sendSMS(formattedPhone, message);
     }
+  } catch (smsError) {
+    console.error('Failed to send password reset OTP SMS:', smsError.message);
+    throw new Error('Failed to send OTP. Please try again.');
+  }
 
-    // Generate reset code (6 digits)
-    const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const resetCodeExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+  return { message: 'If an account with that phone number exists, a reset code has been sent.' };
+}
 
-    // Store reset code in database
+static async verifyResetOtp(phone, otp) {
+  const user = await prisma.user.findFirst({ where: { phone } });
+
+  if (!user || !user.resetCode || !user.resetCodeExpiry) {
+    throw new Error('No password reset was requested for this phone number.');
+  }
+
+  if (new Date() > user.resetCodeExpiry) {
     await prisma.user.update({
       where: { id: user.id },
-      data: {
-        // You'll need to add these fields to your User model
-        // resetCode,
-        // resetCodeExpiry,
-      },
+      data: { resetCode: null, resetCodeExpiry: null, resetCodeVerified: false },
     });
-
-    // Send reset code via SMS
-    try {
-      const formattedPhone = smsService.formatPhoneNumber(phone);
-      if (formattedPhone) {
-        const userName = `${user.firstName} ${user.lastName}`;
-        const message = `Password Reset Request\n\nHello ${userName}, your eBallot Box password reset code is: ${resetCode}\n\nThis code expires in 15 minutes.\n\nIf you didn't request this, please ignore this message.\n\neBallot Box Team`;
-        
-        await smsService.sendSMS(formattedPhone, message);
-        console.log(`Password reset code sent to ${userName}`);
-      }
-    } catch (smsError) {
-      console.error('Failed to send password reset SMS:', smsError.message);
-      throw new Error('Failed to send password reset code');
-    }
-
-    return { message: 'Password reset code sent to your phone number.' };
+    throw new Error('OTP has expired. Please request a new one.');
   }
+
+  if (user.resetCode !== otp.toString().trim()) {
+    throw new Error('Invalid OTP. Please check the code and try again.');
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { resetCodeVerified: true },
+  });
+
+  return { message: 'OTP verified. You may now reset your password.', phone };
+}
+
+static async resetPassword(phone, newPassword) {
+  const user = await prisma.user.findFirst({ where: { phone } });
+
+  if (!user) throw new Error('User not found.');
+
+  if (!user.resetCodeVerified) {
+    throw new Error('OTP not verified. Please complete the verification step first.');
+  }
+
+  if (!user.resetCodeExpiry || new Date() > user.resetCodeExpiry) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { resetCode: null, resetCodeExpiry: null, resetCodeVerified: false },
+    });
+    throw new Error('Reset session has expired. Please start over.');
+  }
+
+  const passwordValidation = PasswordUtil.validateStrength(newPassword);
+  if (!passwordValidation.isValid) {
+    throw new Error(passwordValidation.errors.join(', '));
+  }
+
+  const hashedPassword = await PasswordUtil.hash(newPassword);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      password: hashedPassword,
+      resetCode: null,
+      resetCodeExpiry: null,
+      resetCodeVerified: false,
+    },
+  });
+
+  try {
+    const formattedPhone = smsService.formatPhoneNumber(phone);
+    if (formattedPhone) {
+      const userName = `${user.firstName} ${user.lastName}`;
+      const changeTime = new Date().toLocaleString('en-US', {
+        timeZone: 'Africa/Accra',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      const message = `Password Reset Successful\n\nHello ${userName}, your eBallot Box password was reset on ${changeTime}.\n\nIf you did not do this, contact support immediately.\n\neBallot Box Team`;
+      await smsService.sendSMS(formattedPhone, message);
+    }
+  } catch (smsError) {
+    console.error('Failed to send password reset confirmation SMS:', smsError.message);
+  }
+
+  return { message: 'Password reset successfully. You can now log in.' };
+}
 }
 
 module.exports = AuthService;

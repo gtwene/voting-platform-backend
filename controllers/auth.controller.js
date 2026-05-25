@@ -86,6 +86,37 @@ class AuthController {
     }
   }
 
+
+  static async forgotPassword(req, res, next) {
+  try {
+    const { phone } = req.body;
+    const result = await AuthService.forgotPassword(phone);
+    return ApiResponse.success(res, 200, result.message);
+  } catch (error) {
+    next(error);
+  }
+}
+
+static async verifyResetOtp(req, res, next) {
+  try {
+    const { phone, otp } = req.body;
+    const result = await AuthService.verifyResetOtp(phone, otp);
+    return ApiResponse.success(res, 200, result.message, { phone: result.phone });
+  } catch (error) {
+    next(error);
+  }
+}
+
+static async resetPassword(req, res, next) {
+  try {
+    const { phone, newPassword } = req.body;
+    const result = await AuthService.resetPassword(phone, newPassword);
+    return ApiResponse.success(res, 200, result.message);
+  } catch (error) {
+    next(error);
+  }
+}
+
   /**
    * Logout (client-side token removal)
    * POST /api/auth/logout

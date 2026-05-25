@@ -24,7 +24,7 @@ enum ApprovalStatus {
 enum UserRole {
   SUPER_ADMIN
   COMPANY_ADMIN
-  SUB_ADMIN        // ✅ NEW: Sub-Admin role
+  SUB_ADMIN // ✅ NEW: Sub-Admin role
   ADMINISTRATOR
   VOTER
 }
@@ -54,38 +54,42 @@ enum PaymentMethod {
 // USER MODEL
 // ============================================
 model User {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  phone         String?  @unique
-  password      String
-  firstName     String
-  lastName      String
-  role          UserRole @default(COMPANY_ADMIN)
-  idNumber      String?  @unique
-  isVerified    Boolean  @default(false)
-  
+  id         String   @id @default(uuid())
+  email      String   @unique
+  phone      String?  @unique
+  password   String
+  firstName  String
+  lastName   String
+  role       UserRole @default(COMPANY_ADMIN)
+  idNumber   String?  @unique
+  isVerified Boolean  @default(false)
+
   // Approval fields
-  isApproved    Boolean  @default(false)
-  approvalStatus ApprovalStatus @default(PENDING)
-  rejectionReason String? @db.Text
-  approvedBy    String?
-  approvedAt    DateTime?
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  
+  isApproved      Boolean        @default(false)
+  approvalStatus  ApprovalStatus @default(PENDING)
+  rejectionReason String?        @db.Text
+  approvedBy      String?
+  approvedAt      DateTime?
+
+  resetCode         String?
+  resetCodeExpiry   DateTime?
+  resetCodeVerified Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations - User can have MULTIPLE hosts
-  votes         Vote[]
-  payments      Payment[]
-  hosts         Host[]
-  
+  votes    Vote[]
+  payments Payment[]
+  hosts    Host[]
+
   // ✅ NEW: Permission relations
   permissions        Permission[] @relation("UserPermissions")
   grantedPermissions Permission[] @relation("GrantedPermissions")
 
   manualVotesAdded    ManualVoteLog[] @relation("ManualVoteAddedBy")
-manualVotesReversed ManualVoteLog[] @relation("ManualVoteReversedBy")
-  
+  manualVotesReversed ManualVoteLog[] @relation("ManualVoteReversedBy")
+
   @@index([email])
   @@index([phone])
   @@index([role])
@@ -97,33 +101,33 @@ manualVotesReversed ManualVoteLog[] @relation("ManualVoteReversedBy")
 // ✅ NEW: PERMISSION MODEL
 // ============================================
 model Permission {
-  id            String   @id @default(uuid())
-  
+  id String @id @default(uuid())
+
   // Who has the permission
-  userId        String
-  
+  userId String
+
   // What resource they can access
-  resourceType  String   // "HOST", "CONTEST", "CATEGORY", "CONTESTANT", "ALL"
-  resourceId    String?  // Specific ID (null = all resources of that type)
-  
+  resourceType String // "HOST", "CONTEST", "CATEGORY", "CONTESTANT", "ALL"
+  resourceId   String? // Specific ID (null = all resources of that type)
+
   // What actions they can perform
-  canView       Boolean  @default(true)
-  canCreate     Boolean  @default(false)
-  canEdit       Boolean  @default(false)
-  canDelete     Boolean  @default(false)
-  canManageAll  Boolean  @default(false)  // Full control
-  
+  canView      Boolean @default(true)
+  canCreate    Boolean @default(false)
+  canEdit      Boolean @default(false)
+  canDelete    Boolean @default(false)
+  canManageAll Boolean @default(false) // Full control
+
   // Who granted this permission
-  grantedBy     String   // Super Admin or Company Admin ID
-  grantedAt     DateTime @default(now())
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  
+  grantedBy String // Super Admin or Company Admin ID
+  grantedAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
-  user          User     @relation("UserPermissions", fields: [userId], references: [id], onDelete: Cascade)
-  grantor       User     @relation("GrantedPermissions", fields: [grantedBy], references: [id], onDelete: Cascade)
-  
+  user    User @relation("UserPermissions", fields: [userId], references: [id], onDelete: Cascade)
+  grantor User @relation("GrantedPermissions", fields: [grantedBy], references: [id], onDelete: Cascade)
+
   @@index([userId])
   @@index([resourceType])
   @@index([resourceId])
@@ -135,21 +139,21 @@ model Permission {
 // HOST MODEL (Multiple per user)
 // ============================================
 model Host {
-  id          String    @id @default(uuid())
-  userId      String    // Owner of this host/organization
+  id          String   @id @default(uuid())
+  userId      String // Owner of this host/organization
   name        String
   email       String
   phone       String
   logo        String?
-  description String?   @db.Text
-  isActive    Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  
+  description String?  @db.Text
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
   // Relations
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  contests    Contest[]
-  
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contests Contest[]
+
   @@index([userId])
   @@index([isActive])
   @@map("hosts")
@@ -159,29 +163,29 @@ model Host {
 // CONTEST MODEL
 // ============================================
 model Contest {
-  id              String        @id @default(uuid())
-  hostId          String        // Which organization/host
-  userId          String        // Owner (for quick filtering)
-  title           String
-  description     String        @db.Text
-  banner          String?
-  startDate       DateTime
-  endDate         DateTime?
-  status          ContestStatus @default(DRAFT)
-  isPaused        Boolean       @default(false)
-  showResults     Boolean       @default(false)
-  votePrice       Float         @default(0)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  
+  id          String        @id @default(uuid())
+  hostId      String // Which organization/host
+  userId      String // Owner (for quick filtering)
+  title       String
+  description String        @db.Text
+  banner      String?
+  startDate   DateTime
+  endDate     DateTime?
+  status      ContestStatus @default(DRAFT)
+  isPaused    Boolean       @default(false)
+  showResults Boolean       @default(false)
+  votePrice   Float         @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
   // Relations
-  host            Host          @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  categories      Category[]
-  votes           Vote[]
-  payments        Payment[]
-  manualVoteLogs      ManualVoteLog[]
-  snapshots       VoteSnapshot[]
-  
+  host           Host            @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  categories     Category[]
+  votes          Vote[]
+  payments       Payment[]
+  manualVoteLogs ManualVoteLog[]
+  snapshots      VoteSnapshot[]
+
   @@index([hostId])
   @@index([userId])
   @@index([status])
@@ -194,21 +198,21 @@ model Contest {
 // CATEGORY MODEL
 // ============================================
 model Category {
-  id          String       @id @default(uuid())
+  id          String   @id @default(uuid())
   contestId   String
-  userId      String       // Owner (for quick filtering)
+  userId      String // Owner (for quick filtering)
   name        String
-  description String?      @db.Text
-  order       Int          @default(0)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  
+  description String?  @db.Text
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
   // Relations
-  contest     Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  contestants Contestant[]
-  votes       Vote[]
-  manualVoteLogs      ManualVoteLog[]
-  
+  contest        Contest         @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  contestants    Contestant[]
+  votes          Vote[]
+  manualVoteLogs ManualVoteLog[]
+
   @@index([contestId])
   @@index([userId])
   @@index([order])
@@ -227,20 +231,20 @@ model Contestant {
   bio            String?  @db.Text
   order          Int      @default(0)
   voteCount      Int      @default(0)
-  contestantCode String?  @unique  // ✅ ADD THIS - Optional, globally unique
+  contestantCode String?  @unique // ✅ ADD THIS - Optional, globally unique
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
-  
+
   // Relations
-  category       Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  category       Category        @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   votes          Vote[]
-  manualVoteLogs      ManualVoteLog[]
-  
+  manualVoteLogs ManualVoteLog[]
+
   @@index([categoryId])
   @@index([userId])
   @@index([order])
   @@index([voteCount])
-  @@index([contestantCode])  // ✅ ADD THIS INDEX
+  @@index([contestantCode]) // ✅ ADD THIS INDEX
   @@map("contestants")
 }
 
@@ -248,31 +252,31 @@ model Contestant {
 // VOTE MODEL
 // ============================================
 model Vote {
-  id            String   @id @default(uuid())
-  contestId     String
-  categoryId    String
-  contestantId  String
-  userId        String?
-  voteCount     Int      @default(1)
-  isManual      Boolean  @default(false)
-  status        String   @default("PENDING")
-  ipAddress     String?
-  
+  id           String  @id @default(uuid())
+  contestId    String
+  categoryId   String
+  contestantId String
+  userId       String?
+  voteCount    Int     @default(1)
+  isManual     Boolean @default(false)
+  status       String  @default("PENDING")
+  ipAddress    String?
+
   // Anonymous voter fields
-  voterName     String?
-  voterEmail    String?
-  voterPhone    String?
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt @default(now())
-  
+  voterName  String?
+  voterEmail String?
+  voterPhone String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
   // Relations
-  contest       Contest     @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  category      Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  contestant    Contestant  @relation(fields: [contestantId], references: [id], onDelete: Cascade)
-  user          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  payment       Payment?
-  
+  contest    Contest    @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  category   Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  contestant Contestant @relation(fields: [contestantId], references: [id], onDelete: Cascade)
+  user       User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payment    Payment?
+
   @@index([contestId])
   @@index([categoryId])
   @@index([contestantId])
@@ -288,32 +292,32 @@ model Vote {
 // MANUAL VOTE LOG MODEL
 // ============================================
 model ManualVoteLog {
-  id            String   @id @default(uuid())
-  contestId     String
-  contestantId  String
-  categoryId    String
-  voteId        String?  // linked Vote record
-  voteCount     Int
-  
+  id           String  @id @default(uuid())
+  contestId    String
+  contestantId String
+  categoryId   String
+  voteId       String? // linked Vote record
+  voteCount    Int
+
   // Who added it
-  addedBy       String   // userId
-  addedAt       DateTime @default(now())
-  
+  addedBy String // userId
+  addedAt DateTime @default(now())
+
   // Reversal
-  isReversed    Boolean  @default(false)
-  reversedBy    String?  // userId
-  reversedAt    DateTime?
-  reversalNote  String?  @db.Text
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isReversed   Boolean   @default(false)
+  reversedBy   String? // userId
+  reversedAt   DateTime?
+  reversalNote String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  contest       Contest    @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  contestant    Contestant @relation(fields: [contestantId], references: [id], onDelete: Cascade)
-  category      Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  addedByUser   User       @relation("ManualVoteAddedBy", fields: [addedBy], references: [id], onDelete: Cascade)
-  reversedByUser User?     @relation("ManualVoteReversedBy", fields: [reversedBy], references: [id], onDelete: SetNull)
+  contest        Contest    @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  contestant     Contestant @relation(fields: [contestantId], references: [id], onDelete: Cascade)
+  category       Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  addedByUser    User       @relation("ManualVoteAddedBy", fields: [addedBy], references: [id], onDelete: Cascade)
+  reversedByUser User?      @relation("ManualVoteReversedBy", fields: [reversedBy], references: [id], onDelete: SetNull)
 
   @@index([contestId])
   @@index([contestantId])
@@ -326,24 +330,24 @@ model ManualVoteLog {
 // PAYMENT MODEL
 // ============================================
 model Payment {
-  id              String        @id @default(uuid())
-  voteId          String        @unique
-  contestId       String
-  userId          String?
-  amount          Float
-  method          PaymentMethod
-  status          PaymentStatus @default(PENDING)
-  reference       String        @unique
-  phoneNumber     String?
-  metadata        Json?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  
+  id          String        @id @default(uuid())
+  voteId      String        @unique
+  contestId   String
+  userId      String?
+  amount      Float
+  method      PaymentMethod
+  status      PaymentStatus @default(PENDING)
+  reference   String        @unique
+  phoneNumber String?
+  metadata    Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
   // Relations
-  vote            Vote          @relation(fields: [voteId], references: [id], onDelete: Cascade)
-  contest         Contest       @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  
+  vote    Vote    @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
   @@index([contestId])
   @@index([userId])
   @@index([reference])
@@ -355,17 +359,17 @@ model Payment {
 model VoteSnapshot {
   id          String   @id @default(uuid())
   contestId   String
-  label       String   // e.g. "Hourly - 2026-03-21 14:00" or "Manual - Before bulk complete"
-  takenBy     String?  // userId if manual, null if automatic
+  label       String // e.g. "Hourly - 2026-03-21 14:00" or "Manual - Before bulk complete"
+  takenBy     String? // userId if manual, null if automatic
   takenAt     DateTime @default(now())
   isAutomatic Boolean  @default(true)
   note        String?  @db.Text // optional note when taking manual snapshot
 
   // Snapshot data — JSON array of { contestantId, name, categoryId, categoryName, voteCount }
-  data        Json
+  data Json
 
   // Relations
-  contest     Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
 
   @@index([contestId])
   @@index([takenAt])

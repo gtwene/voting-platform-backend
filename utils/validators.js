@@ -390,9 +390,28 @@ const validators = {
   ],
 
   uuidContestParam: [
-  param('contestId')
-    .isUUID()
-    .withMessage('Invalid contest ID format'),
+    param('contestId')
+      .isUUID()
+      .withMessage('Invalid contest ID format'),
+  ],
+
+  forgotPassword: [
+  body('phone').trim().notEmpty().withMessage('Phone number is required')
+    .isMobilePhone().withMessage('Please provide a valid phone number'),
+],
+
+verifyResetOtp: [
+  body('phone').trim().notEmpty().withMessage('Phone number is required')
+    .isMobilePhone().withMessage('Please provide a valid phone number'),
+  body('otp').trim().notEmpty().withMessage('OTP code is required')
+    .isLength({ min: 6, max: 6 }).withMessage('OTP must be exactly 6 digits')
+    .isNumeric().withMessage('OTP must contain only digits'),
+],
+
+resetPassword: [
+  body('phone').trim().notEmpty().withMessage('Phone number is required')
+    .isMobilePhone().withMessage('Please provide a valid phone number'),
+  body('newPassword').isLength({ min: 8 }).withMessage('Password must be at least 8 characters long'),
 ],
 
 };
