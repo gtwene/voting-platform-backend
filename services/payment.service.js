@@ -706,29 +706,72 @@ if (network === 'MTN') {
     }
 
     const stats = await prisma.payment.aggregate({
-      where: {
-        contestId,
-        status: PAYMENT_STATUS.COMPLETED,
-      },
-      _sum: { amount: true },
-      _count: true,
-    });
+  where: {
+    contestId,
+    status: PAYMENT_STATUS.COMPLETED,
+  },
+  _sum: { amount: true },
+  _count: true,
+});
 
-    const paymentsByMethod = await prisma.payment.groupBy({
-      by: ['method'],
-      where: {
-        contestId,
-        status: PAYMENT_STATUS.COMPLETED,
-      },
-      _sum: { amount: true },
-      _count: true,
-    });
+const failedStats = await prisma.payment.aggregate({
+  where: {
+    contestId,
+    status: PAYMENT_STATUS.FAILED,
+  },
+  _count: true,
+});
 
-    return {
-      totalRevenue: stats._sum.amount || 0,
-      totalPayments: stats._count,
-      paymentsByMethod,
-    };
+const pendingStats = await prisma.payment.aggregate({
+  where: {
+    contestId,
+    status: 'PENDING',
+  },
+  _count: true,
+});
+
+const paymentsByMethod = await prisma.payment.groupBy({
+  by: ['method'],
+  where: {
+    contestId,
+    status: PAYMENT_STATUS.COMPLETED,
+  },
+  _sum: { amount: true },
+  _count: true,
+});
+
+return {
+  totalRevenue: stats._sum.amount || 0,
+  totalPayments: stats._count,
+  failedPayments: failedStats._count,
+  pendingPayments: pendingStats._count,
+  paymentsByMethod,
+};
+
+    // const stats = await prisma.payment.aggregate({
+    //   where: {
+    //     contestId,
+    //     status: PAYMENT_STATUS.COMPLETED,
+    //   },
+    //   _sum: { amount: true },
+    //   _count: true,
+    // });
+
+    // const paymentsByMethod = await prisma.payment.groupBy({
+    //   by: ['method'],
+    //   where: {
+    //     contestId,
+    //     status: PAYMENT_STATUS.COMPLETED,
+    //   },
+    //   _sum: { amount: true },
+    //   _count: true,
+    // });
+
+    // return {
+    //   totalRevenue: stats._sum.amount || 0,
+    //   totalPayments: stats._count,
+    //   paymentsByMethod,
+    // };
   }
 
   static async handleFailedPayment(reference, reason = 'Payment declined') {

@@ -48,7 +48,62 @@ const server = app.listen(PORT, async () => {
     }
   });
 
+   cron.schedule('30 * * * *', async () => {
+    console.log('⏰ Checking for stale pending payments...');
+    try {
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+
+      const expiredPayments = await prisma.payment.updateMany({
+        where: {
+          status: 'PENDING',
+          method: 'USSD',
+          createdAt: { lt: oneHourAgo },
+        },
+        data: { status: 'FAILED' },
+      });
+
+      const expiredVotes = await prisma.vote.updateMany({
+        where: {
+          status: 'PENDING',
+          createdAt: { lt: oneHourAgo },
+        },
+        data: { status: 'FAILED' },
+      });
+
+      if (expiredPayments.count > 0 || expiredVotes.count > 0) {
+        console.log(`⏰ Expired ${expiredPayments.count} stale payments, ${expiredVotes.count} stale votes`);
+      } else {
+        console.log('⏰ No stale pending payments found');
+      }
+    } catch (err) {
+      console.error('❌ Pending payment expiry failed:', err.message);
+    }
+  });
+
+
+  cron.schedule('15 * * * *', async () => {
+    try {
+      const thirtyMinsAgo = new Date(Date.now() - 30 * 60 * 1000);
+
+      const expiredPaystack = await prisma.payment.updateMany({
+        where: {
+          status: 'PENDING',
+          method: 'PAYSTACK',
+          createdAt: { lt: thirtyMinsAgo },
+        },
+        data: { status: 'FAILED' },
+      });
+
+      if (expiredPaystack.count > 0) {
+        console.log(`⏰ Expired ${expiredPaystack.count} stale Paystack payments`);
+      }
+    } catch (err) {
+      console.error('❌ Paystack expiry check failed:', err.message);
+    }
+  });
+
   console.log('📸 Vote snapshot cron jobs scheduled (hourly + daily prune)\n');
+   console.log('⏰ Payment expiry cron jobs scheduled (USSD @:30, Paystack @:15)\n');
 });
 
 // Handle unhandled promise rejections

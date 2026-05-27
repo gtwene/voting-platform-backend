@@ -31,10 +31,21 @@ class AnalyticsService {
     });
 
     // Get all payments
+    // const allPayments = await prisma.payment.findMany({
+    //   where: {
+    //     status: 'COMPLETED',
+    //   },
+    //   include: {
+    //     contest: {
+    //       select: {
+    //         id: true,
+    //         title: true,
+    //       },
+    //     },
+    //   },
+    // });
+
     const allPayments = await prisma.payment.findMany({
-      where: {
-        status: 'COMPLETED',
-      },
       include: {
         contest: {
           select: {
@@ -45,6 +56,10 @@ class AnalyticsService {
       },
     });
 
+    const completedAllPayments = allPayments.filter(p => p.status === 'COMPLETED');
+    const failedAllPayments = allPayments.filter(p => p.status === 'FAILED');
+    const pendingAllPayments = allPayments.filter(p => p.status === 'PENDING');
+
     // Get all votes
     const allVotes = await prisma.vote.findMany({
       where: {
@@ -53,7 +68,8 @@ class AnalyticsService {
     });
 
     // Calculate total revenue
-    const totalRevenue = allPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+    // const totalRevenue = allPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+    const totalRevenue = completedAllPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
 
     // Calculate total votes
     const totalVotes = allVotes.reduce((sum, v) => sum + (v.voteCount || 1), 0);
@@ -61,12 +77,18 @@ class AnalyticsService {
     // Build contest analytics
     const contestAnalytics = contests.map((contest) => {
       // Filter payments for this contest
+      // const contestPayments = allPayments.filter(p => p.contestId === contest.id);
+      // const contestVotes = allVotes.filter(v => v.contestId === contest.id);
+
+      // // Calculate revenue for this contest
+      // const revenue = contestPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+
       const contestPayments = allPayments.filter(p => p.contestId === contest.id);
+      const contestCompletedPayments = contestPayments.filter(p => p.status === 'COMPLETED');
       const contestVotes = allVotes.filter(v => v.contestId === contest.id);
-      
-      // Calculate revenue for this contest
-      const revenue = contestPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
-      
+
+      const revenue = contestCompletedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+
       // Calculate vote count for this contest
       const voteCount = contestVotes.reduce((sum, v) => sum + (v.voteCount || 1), 0);
 
@@ -76,23 +98,48 @@ class AnalyticsService {
         return sum + (cat.contestants ? cat.contestants.length : 0);
       }, 0);
 
-      return {
-        contest: {
-          id: contest.id,
-          title: contest.title,
-          status: contest.status,
-          host: contest.host,
-        },
-        revenue,
-        voteCount,
-        paymentCount: contestPayments.length,
-        contestantCount,
-        categoryCount,
-      };
+    const contestFailedPayments  = contestPayments.filter(p => p.status === 'FAILED');
+const contestPendingPayments = contestPayments.filter(p => p.status === 'PENDING');
+
+return {
+  contest: {
+    id: contest.id,
+    title: contest.title,
+    status: contest.status,
+    host: contest.host,
+  },
+  revenue,
+  voteCount,
+  paymentCount:        contestCompletedPayments.length,
+  completedAmount:     contestCompletedPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  failedPayments:      contestFailedPayments.length,
+  failedAmount:        contestFailedPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  pendingPayments:     contestPendingPayments.length,
+  pendingAmount:       contestPendingPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  contestantCount,
+  categoryCount,
+};
+
+      // return {
+      //   contest: {
+      //     id: contest.id,
+      //     title: contest.title,
+      //     status: contest.status,
+      //     host: contest.host,
+      //   },
+      //   revenue,
+      //   voteCount,
+      //   paymentCount: contestPayments.length,
+      //   contestantCount,
+      //   categoryCount,
+      // };
     });
 
     // Get recent payments (last 10)
-    const recentPayments = allPayments
+    // const recentPayments = allPayments
+    //   .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    //   .slice(0, 10);
+    const recentPayments = completedAllPayments
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 10);
 
@@ -124,12 +171,17 @@ class AnalyticsService {
 
     return {
       summary: {
-        totalContests: contests.length,
-        activeContests: contests.filter(c => c.status === CONTEST_STATUS.ACTIVE).length,
-        totalRevenue,
-        totalVotes,
-        totalPayments: allPayments.length,
-      },
+  totalContests:    contests.length,
+  activeContests:   contests.filter(c => c.status === CONTEST_STATUS.ACTIVE).length,
+  totalRevenue,
+  totalVotes,
+  totalPayments:    completedAllPayments.length,
+  completedAmount:  completedAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  failedPayments:   failedAllPayments.length,
+  failedAmount:     failedAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  pendingPayments:  pendingAllPayments.length,
+  pendingAmount:    pendingAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+},
       contestAnalytics: contestAnalytics.sort((a, b) => b.revenue - a.revenue),
       recentActivity: {
         payments: recentPayments,
@@ -169,14 +221,14 @@ class AnalyticsService {
         },
       },
     });
-    
+
     if (!contest) {
       throw new Error('Contest not found');
     }
 
     // Get all votes for this contest
     const votes = await prisma.vote.findMany({
-      where: { 
+      where: {
         contestId,
         status: 'COMPLETED',
       },
@@ -219,15 +271,32 @@ class AnalyticsService {
       },
     });
 
-    return {
-      contest,
-      totalVotes,
-      uniqueVoters: uniqueVoters.size,
-      totalPayments: payments.length,
-      completedPayments: completedPayments.length,
-      totalRevenue: totalRevenue.toFixed(2),
-      averageVotesPerVoter: uniqueVoters.size > 0 ? (totalVotes / uniqueVoters.size).toFixed(2) : 0,
-      results,
+    const failedPayments  = payments.filter(p => p.status === 'FAILED');
+const pendingPayments = payments.filter(p => p.status === 'PENDING');
+
+return {
+  contest,
+  totalVotes,
+  uniqueVoters:        uniqueVoters.size,
+  totalPayments:       completedPayments.length,
+  completedPayments:   completedPayments.length,
+  completedAmount:     completedPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  failedPayments:      failedPayments.length,
+  failedAmount:        failedPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  pendingPayments:     pendingPayments.length,
+  pendingAmount:       pendingPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  totalRevenue:        totalRevenue.toFixed(2),
+  averageVotesPerVoter: uniqueVoters.size > 0 ? (totalVotes / uniqueVoters.size).toFixed(2) : 0,
+  results,
+      // return {
+      //   contest,
+      //   totalVotes,
+      //   uniqueVoters: uniqueVoters.size,
+      //   totalPayments: payments.length,
+      //   completedPayments: completedPayments.length,
+      //   totalRevenue: totalRevenue.toFixed(2),
+      //   averageVotesPerVoter: uniqueVoters.size > 0 ? (totalVotes / uniqueVoters.size).toFixed(2) : 0,
+      //   results,
     };
   }
 
@@ -439,7 +508,7 @@ class AnalyticsService {
 
     votes.forEach((vote) => {
       const voterId = vote.userId || vote.voterEmail || vote.voterPhone;
-      
+
       if (voterId) {
         uniqueVoters.add(voterId);
 

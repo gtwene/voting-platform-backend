@@ -289,14 +289,30 @@ static async testAppsnmobile(req, res) {
 
       const event = req.body;
 
-      if (event?.event === 'charge.success') {
-        const reference = event?.data?.reference;
-        if (reference) {
-          await PaymentService.verifyPaystackPayment(reference);
-        }
-      }
+      // if (event?.event === 'charge.success') {
+      //   const reference = event?.data?.reference;
+      //   if (reference) {
+      //     await PaymentService.verifyPaystackPayment(reference);
+      //   }
+      // }
 
-      return res.status(200).send('Webhook received');
+      // return res.status(200).send('Webhook received');
+      if (event?.event === 'charge.success') {
+  const reference = event?.data?.reference;
+  if (reference) {
+    await PaymentService.verifyPaystackPayment(reference);
+  }
+}
+
+if (event?.event === 'charge.failed') {
+  const reference = event?.data?.reference;
+  const reason = event?.data?.gateway_response || 'Charge failed';
+  if (reference) {
+    await PaymentService.handleFailedPayment(reference, reason);
+  }
+}
+
+return res.status(200).send('Webhook received');
     } catch (error) {
       console.error('Webhook error:', error);
       return res.status(400).send('Webhook failed');
