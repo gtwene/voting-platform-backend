@@ -36,11 +36,17 @@ enum ContestStatus {
   ENDED
 }
 
+// enum PaymentStatus {
+//   PENDING
+//   COMPLETED
+//   FAILED
+//   REFUNDED
+// }
 enum PaymentStatus {
   PENDING
+  PROCESSING
   COMPLETED
   FAILED
-  REFUNDED
 }
 
 enum PaymentMethod {

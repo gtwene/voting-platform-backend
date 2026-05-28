@@ -169,18 +169,39 @@ return {
       take: 10,
     });
 
+    const ussdCompleted    = completedAllPayments.filter(p => p.method === 'USSD');
+const paystackCompleted = completedAllPayments.filter(p => p.method === 'PAYSTACK');
+
     return {
-      summary: {
-  totalContests:    contests.length,
-  activeContests:   contests.filter(c => c.status === CONTEST_STATUS.ACTIVE).length,
+//       summary: {
+//   totalContests:    contests.length,
+//   activeContests:   contests.filter(c => c.status === CONTEST_STATUS.ACTIVE).length,
+//   totalRevenue,
+//   totalVotes,
+//   totalPayments:    completedAllPayments.length,
+//   completedAmount:  completedAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+//   failedPayments:   failedAllPayments.length,
+//   failedAmount:     failedAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+//   pendingPayments:  pendingAllPayments.length,
+//   pendingAmount:    pendingAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+// },
+
+
+summary: {
+  totalContests:      contests.length,
+  activeContests:     contests.filter(c => c.status === CONTEST_STATUS.ACTIVE).length,
   totalRevenue,
   totalVotes,
-  totalPayments:    completedAllPayments.length,
-  completedAmount:  completedAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
-  failedPayments:   failedAllPayments.length,
-  failedAmount:     failedAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
-  pendingPayments:  pendingAllPayments.length,
-  pendingAmount:    pendingAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  totalPayments:      completedAllPayments.length,
+  completedAmount:    completedAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  failedPayments:     failedAllPayments.length,
+  failedAmount:       failedAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  pendingPayments:    pendingAllPayments.length,
+  pendingAmount:      pendingAllPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  ussdCount:          ussdCompleted.length,
+  ussdAmount:         ussdCompleted.reduce((s, p) => s + (p.amount || 0), 0),
+  paystackCount:      paystackCompleted.length,
+  paystackAmount:     paystackCompleted.reduce((s, p) => s + (p.amount || 0), 0),
 },
       contestAnalytics: contestAnalytics.sort((a, b) => b.revenue - a.revenue),
       recentActivity: {
@@ -271,8 +292,10 @@ return {
       },
     });
 
-    const failedPayments  = payments.filter(p => p.status === 'FAILED');
-const pendingPayments = payments.filter(p => p.status === 'PENDING');
+const failedPayments    = payments.filter(p => p.status === 'FAILED');
+const pendingPayments   = payments.filter(p => p.status === 'PENDING');
+const ussdCompleted     = completedPayments.filter(p => p.method === 'USSD');
+const paystackCompleted = completedPayments.filter(p => p.method === 'PAYSTACK');
 
 return {
   contest,
@@ -285,6 +308,10 @@ return {
   failedAmount:        failedPayments.reduce((s, p) => s + (p.amount || 0), 0),
   pendingPayments:     pendingPayments.length,
   pendingAmount:       pendingPayments.reduce((s, p) => s + (p.amount || 0), 0),
+  ussdCount:           ussdCompleted.length,
+  ussdAmount:          ussdCompleted.reduce((s, p) => s + (p.amount || 0), 0),
+  paystackCount:       paystackCompleted.length,
+  paystackAmount:      paystackCompleted.reduce((s, p) => s + (p.amount || 0), 0),
   totalRevenue:        totalRevenue.toFixed(2),
   averageVotesPerVoter: uniqueVoters.size > 0 ? (totalVotes / uniqueVoters.size).toFixed(2) : 0,
   results,

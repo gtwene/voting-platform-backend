@@ -35,8 +35,8 @@ class PaymentService {
       throw new Error('Vote already paid');
     }
 
-    const email = phoneNumber 
-      ? `${phoneNumber.replace(/[^0-9]/g, '')}@eballotbox.voting` 
+    const email = phoneNumber
+      ? `${phoneNumber.replace(/[^0-9]/g, '')}@eballotbox.voting`
       : 'noreply@eballotbox.voting';
 
     const amount = vote.contest.votePrice * vote.voteCount * 100;
@@ -129,188 +129,188 @@ class PaymentService {
   // static async initializeUSSDPayment(voteId, phoneNumber) {
   //   console.log('🆕 Initializing USSD payment with AppsNmobile...');
 
-/**
- * Initialize USSD payment - creates vote and payment records, then calls AppsNmobile
- * Works exactly like initializePaystackPayment but for USSD
- */
-static async initializeUSSDPayment(voteData) {
-  const {
-    contestantId,
-    contestId,
-    categoryId,
-    voteCount,
-    phoneNumber,
-  } = voteData;
+  /**
+   * Initialize USSD payment - creates vote and payment records, then calls AppsNmobile
+   * Works exactly like initializePaystackPayment but for USSD
+   */
+  static async initializeUSSDPayment(voteData) {
+    const {
+      contestantId,
+      contestId,
+      categoryId,
+      voteCount,
+      phoneNumber,
+    } = voteData;
 
-  console.log('🆕 Initializing USSD payment with vote creation...');
+    console.log('🆕 Initializing USSD payment with vote creation...');
 
-  try {
-    // Step 1: Create vote record (just like Paystack does)
-    const vote = await prisma.vote.create({
-      data: {
-        contestantId,
-        contestId,
-        categoryId,
-        voteCount,
-        voterPhone: phoneNumber,
-        status: 'PENDING',
-        voterName: `USSD-${phoneNumber.slice(-4)}`,
-      },
-      include: {
-        contest: true,
-        contestant: { select: { name: true } },
-      },
-    });
-
-    console.log('✅ Vote created:', vote.id);
-
-    // Step 2: Calculate amount
-    const amount = vote.contest.votePrice * vote.voteCount;
-    const reference = `USSD-${Date.now()}-${vote.id.substring(0, 8)}`;
-    const network = AppsNmobileService.detectNetwork(phoneNumber);
-
-    // Step 3: Create payment record (just like Paystack does)
-    const payment = await prisma.payment.create({
-      data: {
-        voteId: vote.id,
-        contestId: vote.contestId,
-        userId: vote.userId,
-        amount: amount,
-        method: PAYMENT_METHODS.USSD,
-        status: PAYMENT_STATUS.PENDING,
-        reference,
-        phoneNumber,
-        metadata: {
-          contestantName: vote.contestant.name,
-          voteCount: vote.voteCount,
-          network: network,
-          initiatedVia: 'USSD',
-          paymentGateway: 'AppsNmobile',
+    try {
+      // Step 1: Create vote record (just like Paystack does)
+      const vote = await prisma.vote.create({
+        data: {
+          contestantId,
+          contestId,
+          categoryId,
+          voteCount,
+          voterPhone: phoneNumber,
+          status: 'PENDING',
+          voterName: `USSD-${phoneNumber.slice(-4)}`,
         },
-      },
-    });
+        include: {
+          contest: true,
+          contestant: { select: { name: true } },
+        },
+      });
 
-    console.log('✅ Payment record created:', payment.id);
+      console.log('✅ Vote created:', vote.id);
 
-    // Step 4: Start background thread to call AppsNmobile API
-    setImmediate(async () => {
-      try {
-        // Minimal delay to let USSD message display
-        // const delay = 1000; // 1 second
-        // console.log(`⏳ Waiting ${delay}ms before calling AppsNmobile API...`);
-        // await new Promise(resolve => setTimeout(resolve, delay));
-       // Network-specific delays (restore original working values)
-if (network === 'MTN') {
-  const delay = 1000; // 1 second for MTN (works now)
-  console.log(`⏳ MTN detected - waiting ${delay}ms before calling AppsNmobile API...`);
-  await new Promise(resolve => setTimeout(resolve, delay));
-} else {
-  const delay = 2000; // 2 seconds for Vodafone/AirtelTigo (original working value)
-  console.log(`⏳ ${network} detected - waiting ${delay}ms before calling AppsNmobile API...`);
-  await new Promise(resolve => setTimeout(resolve, delay));
-}
+      // Step 2: Calculate amount
+      const amount = vote.contest.votePrice * vote.voteCount;
+      const reference = `USSD-${Date.now()}-${vote.id.substring(0, 8)}`;
+      const network = AppsNmobileService.detectNetwork(phoneNumber);
 
-        console.log('📤 Calling AppsNmobile API...');
-        const paymentResult = await AppsNmobileService.initiatePayment({
-          phoneNumber: phoneNumber,
+      // Step 3: Create payment record (just like Paystack does)
+      const payment = await prisma.payment.create({
+        data: {
+          voteId: vote.id,
+          contestId: vote.contestId,
+          userId: vote.userId,
           amount: amount,
-          reference: reference,
-          description: `Vote ${vote.contestant.name}`,
-        });
-
-        // Update payment with API response
-        await prisma.payment.update({
-          where: { id: payment.id },
-          data: {
-            metadata: {
-              ...payment.metadata,
-              appsNmobileResponse: paymentResult,
-              apiCallCompleted: true,
-              apiCalledAt: new Date().toISOString(),
-            },
+          method: PAYMENT_METHODS.USSD,
+          status: PAYMENT_STATUS.PENDING,
+          reference,
+          phoneNumber,
+          metadata: {
+            contestantName: vote.contestant.name,
+            voteCount: vote.voteCount,
+            network: network,
+            initiatedVia: 'USSD',
+            paymentGateway: 'AppsNmobile',
           },
-        });
+        },
+      });
 
-        console.log('✅ AppsNmobile API call completed:', paymentResult.success);
+      console.log('✅ Payment record created:', payment.id);
 
-        // Send SMS notification
+      // Step 4: Start background thread to call AppsNmobile API
+      setImmediate(async () => {
         try {
-          const formattedPhone = AppsNmobileService.formatPhoneNumber(phoneNumber);
-          
-          let smsMessage;
+          // Minimal delay to let USSD message display
+          // const delay = 1000; // 1 second
+          // console.log(`⏳ Waiting ${delay}ms before calling AppsNmobile API...`);
+          // await new Promise(resolve => setTimeout(resolve, delay));
+          // Network-specific delays (restore original working values)
           if (network === 'MTN') {
-            smsMessage = `Vote Payment Initiated!\n\n` +
-              `Contestant: ${vote.contestant.name}\n` +
-              `Votes: ${vote.voteCount}\n` +
-              `Amount: GHS ${amount}\n\n` +
-              `✅ A payment prompt should appear on your screen.\n` +
-              `Enter your MoMo PIN to approve.\n\n` +
-              `If prompt doesn't appear, dial *170# > Approvals\n\n` +
-              `Ref: ${reference.substring(0, 20)}\n\n` +
-              `eBallot Box`;
-          } else if (network === 'VOD') {
-            smsMessage = `Vote Payment Initiated!\n\n` +
-              `Contestant: ${vote.contestant.name}\n` +
-              `Votes: ${vote.voteCount}\n` +
-              `Amount: GHS ${amount}\n\n` +
-              `A payment prompt has been sent to your Vodafone Cash.\n` +
-              `Please enter your PIN to approve.\n\n` +
-              `Ref: ${reference.substring(0, 20)}\n\n` +
-              `eBallot Box`;
+            const delay = 1000; // 1 second for MTN (works now)
+            console.log(`⏳ MTN detected - waiting ${delay}ms before calling AppsNmobile API...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
           } else {
-            smsMessage = `Vote Payment Initiated!\n\n` +
-              `Contestant: ${vote.contestant.name}\n` +
-              `Votes: ${vote.voteCount}\n` +
-              `Amount: GHS ${amount}\n\n` +
-              `Please approve the payment prompt on your ${network} phone.\n\n` +
-              `Ref: ${reference.substring(0, 20)}\n\n` +
-              `eBallot Box`;
+            const delay = 2000; // 2 seconds for Vodafone/AirtelTigo (original working value)
+            console.log(`⏳ ${network} detected - waiting ${delay}ms before calling AppsNmobile API...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
           }
-          
-          await smsService.sendSMS(formattedPhone, smsMessage);
-          console.log(`✅ USSD payment SMS sent to ${formattedPhone} (${network})`);
-        } catch (smsError) {
-          console.error('❌ Failed to send USSD SMS:', smsError.message);
-        }
 
-      } catch (error) {
-        console.error('❌ Background thread error:', error.message);
-        
-        // Mark payment as failed
-        await prisma.payment.update({
-          where: { id: payment.id },
-          data: { 
-            status: PAYMENT_STATUS.FAILED,
-            metadata: { 
-              ...payment.metadata, 
-              backgroundError: error.message,
-              apiCallCompleted: false,
+          console.log('📤 Calling AppsNmobile API...');
+          const paymentResult = await AppsNmobileService.initiatePayment({
+            phoneNumber: phoneNumber,
+            amount: amount,
+            reference: reference,
+            description: `Vote ${vote.contestant.name}`,
+          });
+
+          // Update payment with API response
+          await prisma.payment.update({
+            where: { id: payment.id },
+            data: {
+              metadata: {
+                ...payment.metadata,
+                appsNmobileResponse: paymentResult,
+                apiCallCompleted: true,
+                apiCalledAt: new Date().toISOString(),
+              },
             },
-          },
-        });
-      }
-    });
+          });
 
-    // Step 5: Return immediately (just like Paystack does)
-    console.log('✅ Returning immediate response - background thread will handle API call');
-    
-    return {
-      paymentId: payment.id,
-      voteId: vote.id,
-      reference,
-      network: network,
-      amount: amount,
-      message: network === 'MTN' 
-        ? 'Payment initiated. Prompt will appear on your screen shortly.'
-        : 'Payment initiated. Check your phone for the payment prompt.',
-      success: true,
-    };
+          console.log('✅ AppsNmobile API call completed:', paymentResult.success);
 
-  } catch (error) {
-    console.error('❌ USSD payment initialization error:', error);
-    throw error;
+          // Send SMS notification
+          try {
+            const formattedPhone = AppsNmobileService.formatPhoneNumber(phoneNumber);
+
+            let smsMessage;
+            if (network === 'MTN') {
+              smsMessage = `Vote Payment Initiated!\n\n` +
+                `Contestant: ${vote.contestant.name}\n` +
+                `Votes: ${vote.voteCount}\n` +
+                `Amount: GHS ${amount}\n\n` +
+                `✅ A payment prompt should appear on your screen.\n` +
+                `Enter your MoMo PIN to approve.\n\n` +
+                `If prompt doesn't appear, dial *170# > Approvals\n\n` +
+                `Ref: ${reference.substring(0, 20)}\n\n` +
+                `eBallot Box`;
+            } else if (network === 'VOD') {
+              smsMessage = `Vote Payment Initiated!\n\n` +
+                `Contestant: ${vote.contestant.name}\n` +
+                `Votes: ${vote.voteCount}\n` +
+                `Amount: GHS ${amount}\n\n` +
+                `A payment prompt has been sent to your Vodafone Cash.\n` +
+                `Please enter your PIN to approve.\n\n` +
+                `Ref: ${reference.substring(0, 20)}\n\n` +
+                `eBallot Box`;
+            } else {
+              smsMessage = `Vote Payment Initiated!\n\n` +
+                `Contestant: ${vote.contestant.name}\n` +
+                `Votes: ${vote.voteCount}\n` +
+                `Amount: GHS ${amount}\n\n` +
+                `Please approve the payment prompt on your ${network} phone.\n\n` +
+                `Ref: ${reference.substring(0, 20)}\n\n` +
+                `eBallot Box`;
+            }
+
+            await smsService.sendSMS(formattedPhone, smsMessage);
+            console.log(`✅ USSD payment SMS sent to ${formattedPhone} (${network})`);
+          } catch (smsError) {
+            console.error('❌ Failed to send USSD SMS:', smsError.message);
+          }
+
+        } catch (error) {
+          console.error('❌ Background thread error:', error.message);
+
+          // Mark payment as failed
+          await prisma.payment.update({
+            where: { id: payment.id },
+            data: {
+              status: PAYMENT_STATUS.FAILED,
+              metadata: {
+                ...payment.metadata,
+                backgroundError: error.message,
+                apiCallCompleted: false,
+              },
+            },
+          });
+        }
+      });
+
+      // Step 5: Return immediately (just like Paystack does)
+      console.log('✅ Returning immediate response - background thread will handle API call');
+
+      return {
+        paymentId: payment.id,
+        voteId: vote.id,
+        reference,
+        network: network,
+        amount: amount,
+        message: network === 'MTN'
+          ? 'Payment initiated. Prompt will appear on your screen shortly.'
+          : 'Payment initiated. Check your phone for the payment prompt.',
+        success: true,
+      };
+
+    } catch (error) {
+      console.error('❌ USSD payment initialization error:', error);
+      throw error;
+    }
   }
-}
 
 
 
@@ -326,6 +326,17 @@ if (network === 'MTN') {
     if (!payment) throw new Error('Payment not found');
     if (payment.status === 'COMPLETED') {
       return { success: true, message: 'Payment already completed', payment };
+    }
+
+    // Atomic guard — only update if still PENDING, prevents race condition on duplicate callbacks
+    const alreadyTaken = await prisma.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING' },
+      data: { status: 'PROCESSING' },
+    });
+
+    if (alreadyTaken.count === 0) {
+      // Another callback already grabbed it
+      return { success: true, message: 'Payment already being processed', payment };
     }
 
     const result = await prisma.$transaction(async (tx) => {
@@ -363,7 +374,7 @@ if (network === 'MTN') {
           `Amount: GHS ${payment.amount}\n` +
           `Reference: ${reference}\n\n` +
           `Thank you for voting!\n\neBallot Box`;
-        
+
         await smsService.sendSMS(phoneNumber, message);
       }
     } catch (smsError) {
@@ -443,11 +454,11 @@ if (network === 'MTN') {
       const payment = await prisma.payment.findUnique({
         where: { reference },
         include: {
-          vote: { 
-            include: { 
-              contestant: true, 
-              contest: true 
-            } 
+          vote: {
+            include: {
+              contestant: true,
+              contest: true
+            }
           },
         },
       });
@@ -464,19 +475,29 @@ if (network === 'MTN') {
         voteId: payment.voteId,
       });
 
-      if (payment.status === 'COMPLETED') {
-        console.log('Payment already verified (idempotent)');
-        return {
-          success: true,
-          message: 'Payment already verified',
-          payment: {
-            id: payment.id,
-            reference: payment.reference,
-            status: payment.status,
-            amount: payment.amount,
-          },
-        };
-      }
+     if (payment.status === 'COMPLETED') {
+  console.log('Payment already verified (idempotent)');
+  return {
+    success: true,
+    message: 'Payment already verified',
+    payment: {
+      id: payment.id,
+      reference: payment.reference,
+      status: payment.status,
+      amount: payment.amount,
+    },
+  };
+}
+
+// Atomic guard — prevents duplicate webhook race condition
+const alreadyTaken = await prisma.payment.updateMany({
+  where: { id: payment.id, status: 'PENDING' },
+  data: { status: 'PROCESSING' },
+});
+
+if (alreadyTaken.count === 0) {
+  return { success: true, message: 'Payment already being processed', payment };
+}
 
       console.log('Calling Paystack API...');
       if (!config.paystack.secretKey) {
@@ -706,47 +727,47 @@ if (network === 'MTN') {
     }
 
     const stats = await prisma.payment.aggregate({
-  where: {
-    contestId,
-    status: PAYMENT_STATUS.COMPLETED,
-  },
-  _sum: { amount: true },
-  _count: true,
-});
+      where: {
+        contestId,
+        status: PAYMENT_STATUS.COMPLETED,
+      },
+      _sum: { amount: true },
+      _count: true,
+    });
 
-const failedStats = await prisma.payment.aggregate({
-  where: {
-    contestId,
-    status: PAYMENT_STATUS.FAILED,
-  },
-  _count: true,
-});
+    const failedStats = await prisma.payment.aggregate({
+      where: {
+        contestId,
+        status: PAYMENT_STATUS.FAILED,
+      },
+      _count: true,
+    });
 
-const pendingStats = await prisma.payment.aggregate({
-  where: {
-    contestId,
-    status: 'PENDING',
-  },
-  _count: true,
-});
+    const pendingStats = await prisma.payment.aggregate({
+      where: {
+        contestId,
+        status: 'PENDING',
+      },
+      _count: true,
+    });
 
-const paymentsByMethod = await prisma.payment.groupBy({
-  by: ['method'],
-  where: {
-    contestId,
-    status: PAYMENT_STATUS.COMPLETED,
-  },
-  _sum: { amount: true },
-  _count: true,
-});
+    const paymentsByMethod = await prisma.payment.groupBy({
+      by: ['method'],
+      where: {
+        contestId,
+        status: PAYMENT_STATUS.COMPLETED,
+      },
+      _sum: { amount: true },
+      _count: true,
+    });
 
-return {
-  totalRevenue: stats._sum.amount || 0,
-  totalPayments: stats._count,
-  failedPayments: failedStats._count,
-  pendingPayments: pendingStats._count,
-  paymentsByMethod,
-};
+    return {
+      totalRevenue: stats._sum.amount || 0,
+      totalPayments: stats._count,
+      failedPayments: failedStats._count,
+      pendingPayments: pendingStats._count,
+      paymentsByMethod,
+    };
 
     // const stats = await prisma.payment.aggregate({
     //   where: {
@@ -950,8 +971,8 @@ return {
 
     return {
       success: payment.status === 'COMPLETED',
-      message: payment.status === 'PENDING' 
-        ? 'Payment is pending. Please complete USSD payment.' 
+      message: payment.status === 'PENDING'
+        ? 'Payment is pending. Please complete USSD payment.'
         : 'Payment verification result',
       payment,
     };
@@ -1024,7 +1045,7 @@ return {
           `Amount: GHS ${payment.amount}\n` +
           `Reference: ${reference}\n\n` +
           `Thank you for voting!\n\neBallot Box`;
-        
+
         await ArkeselService.sendSMS(phoneNumber, message);
       }
     } catch (smsError) {

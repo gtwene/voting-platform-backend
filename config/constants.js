@@ -43,11 +43,11 @@ module.exports = {
 
   // Payment Status
   PAYMENT_STATUS: {
-    PENDING: 'PENDING',
-    COMPLETED: 'COMPLETED',
-    FAILED: 'FAILED',
-    REFUNDED: 'REFUNDED',
-  },
+  PENDING:    'PENDING',
+  PROCESSING: 'PROCESSING',
+  COMPLETED:  'COMPLETED',
+  FAILED:     'FAILED',
+},
 
   // Payment Methods
   PAYMENT_METHODS: {
