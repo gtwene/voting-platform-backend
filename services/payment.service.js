@@ -323,10 +323,19 @@ class PaymentService {
       include: { vote: { include: { contestant: true, contest: true } } },
     });
 
+
     if (!payment) throw new Error('Payment not found');
     if (payment.status === 'COMPLETED') {
       return { success: true, message: 'Payment already completed', payment };
     }
+    if (payment.status === 'FAILED') {
+      throw new Error('Cannot complete a FAILED payment. The transaction was declined and money was not collected.');
+    }
+
+    // if (!payment) throw new Error('Payment not found');
+    // if (payment.status === 'COMPLETED') {
+    //   return { success: true, message: 'Payment already completed', payment };
+    // }
 
     // Atomic guard — only update if still PENDING, prevents race condition on duplicate callbacks
     const alreadyTaken = await prisma.payment.updateMany({
@@ -475,29 +484,29 @@ class PaymentService {
         voteId: payment.voteId,
       });
 
-     if (payment.status === 'COMPLETED') {
-  console.log('Payment already verified (idempotent)');
-  return {
-    success: true,
-    message: 'Payment already verified',
-    payment: {
-      id: payment.id,
-      reference: payment.reference,
-      status: payment.status,
-      amount: payment.amount,
-    },
-  };
-}
+      if (payment.status === 'COMPLETED') {
+        console.log('Payment already verified (idempotent)');
+        return {
+          success: true,
+          message: 'Payment already verified',
+          payment: {
+            id: payment.id,
+            reference: payment.reference,
+            status: payment.status,
+            amount: payment.amount,
+          },
+        };
+      }
 
-// Atomic guard — prevents duplicate webhook race condition
-const alreadyTaken = await prisma.payment.updateMany({
-  where: { id: payment.id, status: 'PENDING' },
-  data: { status: 'PROCESSING' },
-});
+      // Atomic guard — prevents duplicate webhook race condition
+      const alreadyTaken = await prisma.payment.updateMany({
+        where: { id: payment.id, status: 'PENDING' },
+        data: { status: 'PROCESSING' },
+      });
 
-if (alreadyTaken.count === 0) {
-  return { success: true, message: 'Payment already being processed', payment };
-}
+      if (alreadyTaken.count === 0) {
+        return { success: true, message: 'Payment already being processed', payment };
+      }
 
       console.log('Calling Paystack API...');
       if (!config.paystack.secretKey) {

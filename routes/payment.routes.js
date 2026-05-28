@@ -8,6 +8,7 @@ const validate = require('../middlewares/validation.middleware');
 const { validators } = require('../utils/validators');
 const axios = require('axios');
 const { HttpsProxyAgent } = require('https-proxy-agent');
+const prisma = require('../config/database');
 
 /**
  * ============================================
@@ -117,11 +118,30 @@ router.post('/manual-complete/:reference', async (req, res) => {
   try {
     console.log('🔧 Manual completion triggered for:', reference);
 
-    const result = await PaymentService.completeUSSDPayment(reference, {
-      manualTrigger: true,
-      triggeredBy:   req.user ? req.user.email : 'manual',
-      triggeredAt:   new Date().toISOString(),
-    });
+    // Block manual completion of FAILED payments
+
+const existing = await prisma.payment.findUnique({ where: { reference } });
+if (!existing) {
+  return res.status(404).json({ success: false, message: 'Payment not found.' });
+}
+if (existing.status === 'FAILED') {
+  return res.status(400).json({
+    success: false,
+    message: `Cannot manually complete a FAILED payment. The money was not collected. Reference: ${reference}`,
+  });
+}
+
+const result = await PaymentService.completeUSSDPayment(reference, {
+  manualTrigger: true,
+  triggeredBy:   req.user ? req.user.email : 'manual',
+  triggeredAt:   new Date().toISOString(),
+});
+
+    // const result = await PaymentService.completeUSSDPayment(reference, {
+    //   manualTrigger: true,
+    //   triggeredBy:   req.user ? req.user.email : 'manual',
+    //   triggeredAt:   new Date().toISOString(),
+    // });
 
     return res.status(200).json({
       success: true,
