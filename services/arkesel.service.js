@@ -531,8 +531,8 @@ class ArkeselService {
       const displayName = contestant.name.length > 32
         ? `${contestant.name.slice(0, 29)}...`
         : contestant.name;
-      const displayCategory = contestant.category.name.length > 20
-        ? `${contestant.category.name.slice(0, 17)}...`
+      const displayCategory = contestant.category.name.length > 10
+        ? `${contestant.category.name.slice(0, 7)}...`
         : contestant.category.name;
       const message = `Nominee: ${displayName}\n` +
         `Category: ${displayCategory}\n` +
