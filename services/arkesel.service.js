@@ -11,7 +11,7 @@ const appsnmobileService = require('./appsnmobile.service');
 class ArkeselService {
   constructor() {
     this.apiKey = process.env.ARKESEL_API_KEY || 'ZmZpakpWQllTbE9FdkpTbE5pQlc';
-    this.shortcode = process.env.ARKESEL_SHORTCODE || '*928*928#';
+    this.shortcode = process.env.ARKESEL_SHORTCODE || '*928*888#';
     this.baseUrl = 'https://sms.arkesel.com/api/v2';
     this.paymentBaseUrl = 'https://payment.arkesel.com/api/v1';
   }
@@ -99,11 +99,8 @@ class ArkeselService {
    */
   handleNewSession(sessionID, msisdn, userID, network) {
     const message = "Welcome to eBallot\n" +
-      "Reply with a number:\n" +
-      "1. Vote with a contestant code\n" +
-      "2. Browse contests\n" +
-      "3. Check vote status\n" +
-      "4. Help\n" +
+      "Enter nominee code.\n" +
+      "Example: T18\n\n" +
       "0. Exit";
 
     const continueSession = true;
@@ -114,7 +111,7 @@ class ArkeselService {
       userID,
       network,
       message,
-      level: 1,
+      level: 10,
       page: 1,
     };
 
@@ -406,8 +403,14 @@ class ArkeselService {
 
   async handleCodeEntry(sessionID, userID, msisdn, userData, network, userResponseTracker) {
     if (userData === '0') {
-      // Back to main menu
-      return this.handleNewSession(sessionID, msisdn, userID, network);
+      this.clearSession(sessionID);
+      return {
+        userID,
+        sessionID,
+        message: 'Voting cancelled. Thank you.',
+        continueSession: false,
+        msisdn,
+      };
     }
 
     // Clean and validate code format
@@ -417,8 +420,8 @@ class ArkeselService {
     if (!/^[A-Z0-9]{1,10}$/i.test(code)) {
       const message = "That code is not valid.\n" +
         "Type the contestant code again.\n" +
-        "Example: BA001\n\n" +
-        "0. Return to main menu";
+        "Example: T18\n" +
+        "0. Exit";
 
       const currentState = {
         sessionID,
@@ -470,7 +473,7 @@ class ArkeselService {
       if (!contestant) {
         const message = `No contestant found for code ${code}.\n` +
           "Check the code and type it again.\n\n" +
-          "0. Return to main menu";
+          "0. Exit";
 
         const currentState = {
           sessionID,
@@ -500,7 +503,7 @@ class ArkeselService {
         const message = `Sorry, voting is currently closed for:\n` +
           `${contest.title}\n\n` +
           "Type another contestant code to try again.\n" +
-          "0. Return to main menu";
+          "0. Exit";
 
         const currentState = {
           sessionID,
@@ -524,18 +527,18 @@ class ArkeselService {
         };
       }
 
-      // Keep the reply choices first and the dynamic names short enough for USSD screens.
+      // Keep the nominee and category visible with the choices on USSD screens.
       const displayName = contestant.name.length > 32
         ? `${contestant.name.slice(0, 29)}...`
         : contestant.name;
-      const displayContest = contest.title.length > 40
-        ? `${contest.title.slice(0, 37)}...`
-        : contest.title;
-      const message = `1. Continue to vote\n` +
-        `0. Cancel\n\n` +
-        `Chosen: ${displayName}\n` +
-        `${displayContest}\n` +
-        `Price: GHS ${contest.votePrice.toFixed(2)} per vote`;
+      const displayCategory = contestant.category.name.length > 52
+        ? `${contestant.category.name.slice(0, 49)}...`
+        : contestant.category.name;
+      const message = `Nominee: ${displayName}\n` +
+        `Category: ${displayCategory}\n` +
+        `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
+        `1. Confirm nominee\n` +
+        `0. Cancel`;
 
       const currentState = {
         sessionID,
@@ -572,7 +575,7 @@ class ArkeselService {
 
       const message = "We could not check that code.\n" +
         "Type the contestant code again.\n\n" +
-        "0. Return to main menu";
+        "0. Exit";
 
       const currentState = {
         sessionID,
@@ -611,8 +614,7 @@ class ArkeselService {
       const message = `How many votes do you want?\n` +
         `Type a number from 1 to 100.\n` +
         `Each vote costs GHS ${lastResponse.votePrice.toFixed(2)}.\n` +
-        `Total = number of votes x price.\n\n` +
-        `0. Cancel and return to menu`;
+        `0. Cancel`;
 
       const currentState = {
         sessionID,
@@ -645,10 +647,8 @@ class ArkeselService {
     }
 
     // Invalid input
-    const message = "That number is not a choice.\n" +
-      `Contestant: ${lastResponse.contestantName}\n` +
-      `Reply 1 to choose vote quantity.\n` +
-      `Reply 0 to cancel and return to menu.`;
+    const message = "Reply 1 to confirm this nominee.\n" +
+      "Reply 0 to cancel.";
 
     return {
       userID,
@@ -886,8 +886,8 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     console.error('❌ Payment initialization error:', error);
     this.clearSession(sessionID);
     
-    const message = `We could not start your payment.\n` +
-      `Please wait a moment, then dial ${this.getShortcode()} and try again.`;
+    const message = `We could not start payment.\n` +
+      `Please wait and dial ${this.getShortcode()} to try again.`;
 
     return {
       userID,
@@ -1425,7 +1425,7 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
               `Unable to initiate payment.\n` +
               `${paymentError.message}\n\n` +
               `Please try again.\n\n` +
-              `Dial *928*928# to retry.`,
+              `Dial ${this.getShortcode()} to retry.`,
             continueSession: false,
             msisdn: requestData.msisdn,
           };
@@ -1437,7 +1437,7 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
         return {
           userID: requestData.userID,
           sessionID: requestData.sessionID,
-          message: 'An error occurred. Please try again.\n\nDial *928*928# to retry.',
+          message: `An error occurred. Please try again.\n\nDial ${this.getShortcode()} to retry.`,
           continueSession: false,
           msisdn: requestData.msisdn,
         };

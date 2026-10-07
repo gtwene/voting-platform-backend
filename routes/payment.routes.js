@@ -38,29 +38,29 @@ router.get('/arkesel/shortcode', PaymentController.getArkeselShortcode);
 router.get('/my-ip', async (req, res) => {
   try {
     const proxyUrl = process.env.QUOTAGUARDSTATIC_URL;
-
-    if (!proxyUrl) {
-      return res.json({
-        error: 'No proxy configured',
-        message: 'QUOTAGUARDSTATIC_URL not found',
-      });
-    }
-
-    const httpsAgent = new HttpsProxyAgent(proxyUrl);
+    const proxyConfigured = Boolean(proxyUrl);
     const response = await axios.get('https://api.ipify.org?format=json', {
-      httpsAgent,
+      ...(proxyConfigured ? { httpsAgent: new HttpsProxyAgent(proxyUrl) } : {}),
       timeout: 10000,
     });
 
-    res.json({
-      staticIP: response.data.ip,
-      message: `✅ Whitelist this IP in AppsNmobile: ${response.data.ip}`,
-      proxyConfigured: true,
-      proxyUrl: proxyUrl.includes('@') ? 'Configured (hidden for security)' : proxyUrl,
+    const outboundIP = response.data.ip;
+    return res.json({
+      outboundIP,
+      staticIP: proxyConfigured ? outboundIP : null,
+      isStatic: proxyConfigured,
+      message: proxyConfigured
+        ? `Whitelist this static outbound IP in AppsNmobile: ${outboundIP}`
+        : `Current outbound IP: ${outboundIP}. It may change; configure static egress before whitelisting.`,
+      proxyConfigured,
+      proxyUrl: proxyUrl
+        ? (proxyUrl.includes('@') ? 'Configured (hidden for security)' : proxyUrl)
+        : null,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       error: error.message,
+      outboundIP: null,
       staticIP: null,
       message: 'Failed to detect IP',
     });
