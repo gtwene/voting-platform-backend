@@ -531,8 +531,8 @@ class ArkeselService {
       const displayName = contestant.name.length > 32
         ? `${contestant.name.slice(0, 29)}...`
         : contestant.name;
-      const displayCategory = contestant.category.name.length > 52
-        ? `${contestant.category.name.slice(0, 49)}...`
+      const displayCategory = contestant.category.name.length > 20
+        ? `${contestant.category.name.slice(0, 17)}...`
         : contestant.category.name;
       const message = `Nominee: ${displayName}\n` +
         `Category: ${displayCategory}\n` +
@@ -612,7 +612,6 @@ class ArkeselService {
     if (userData === '1') {
       // Continue to amount entry
       const message = `How many votes do you want?\n` +
-        `Type a number from 1 to 100.\n` +
         `Each vote costs GHS ${lastResponse.votePrice.toFixed(2)}.\n` +
         `0. Cancel`;
 
