@@ -524,13 +524,18 @@ class ArkeselService {
         };
       }
 
-      // Show confirmation with full details
-      const message = `You chose: ${contestant.name}\n` +
-        `Contest: ${contest.title}\n` +
-        `Category: ${contestant.category.name}\n` +
-        `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
-        `1. Continue to choose vote quantity\n` +
-        `0. Cancel and return to menu`;
+      // Keep the reply choices first and the dynamic names short enough for USSD screens.
+      const displayName = contestant.name.length > 32
+        ? `${contestant.name.slice(0, 29)}...`
+        : contestant.name;
+      const displayContest = contest.title.length > 40
+        ? `${contest.title.slice(0, 37)}...`
+        : contest.title;
+      const message = `1. Continue to vote\n` +
+        `0. Cancel\n\n` +
+        `Chosen: ${displayName}\n` +
+        `${displayContest}\n` +
+        `Price: GHS ${contest.votePrice.toFixed(2)} per vote`;
 
       const currentState = {
         sessionID,
