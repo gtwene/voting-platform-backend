@@ -865,13 +865,12 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     console.log('✅ Payment initialized:', result.reference);
 
     const amount = lastResponse.votePrice * voteCount;
-    const message = `Payment: GHS ${amount.toFixed(2)}\n\n` +
-      `Contestant: ${lastResponse.contestantName}\n` +
-      `Votes: ${voteCount}\n\n` +
-      `NEXT: Check your phone for the MoMo payment request.\n` +
-      `Approve it with your MoMo PIN. Do not type a number here.\n` +
-      `Your vote counts after payment approval.\n\n` +
-      `Ref: ${result.reference.substring(0, 15)}`;
+    const contestantName = lastResponse.contestantName.length > 24
+      ? `${lastResponse.contestantName.slice(0, 21)}...`
+      : lastResponse.contestantName;
+    const message = `GHS ${amount.toFixed(2)} for ${voteCount} vote(s): ${contestantName}\n` +
+      `Check phone for MoMo request. Approve with PIN.\n` +
+      `Do not reply here. Vote counts after approval.`;
 
     // Prevent another input on this USSD session from starting a duplicate payment.
     this.clearSession(sessionID);
