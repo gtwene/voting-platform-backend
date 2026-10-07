@@ -98,11 +98,13 @@ class ArkeselService {
    * Handle new USSD session
    */
   handleNewSession(sessionID, msisdn, userID, network) {
-    const message = "Welcome to eBallot Voting\n\n" +
-      "1. Enter Contestant Code\n" +
-      "2. Browse Contests\n" +
-      "3. Check Vote Status\n" +
-      "4. Help";
+    const message = "Welcome to eBallot\n" +
+      "Reply with a number:\n" +
+      "1. Vote with a contestant code\n" +
+      "2. Browse contests\n" +
+      "3. Check vote status\n" +
+      "4. Help\n" +
+      "0. Exit";
 
     const continueSession = true;
 
@@ -139,35 +141,36 @@ class ArkeselService {
     switch (userData) {
       case '1':
         // Enter Contestant Code
-        message = "Enter contestant code:\n\n" +
+        message = "Type the contestant code you received.\n" +
           "Example: BA001\n\n" +
-          "0. Back to Menu";
+          "0. Return to main menu";
         continueSession = true;
         level = 10;
         break;
 
       case '2':
         // Browse Contests
-        message = "Select a contest to vote:\n" +
+        message = "Choose a contest. Reply with its number:\n" +
           "1. Best Artist 2025\n" +
           "2. Miss Ghana 2025\n" +
           "3. Best Chef Contest\n\n" +
-          "0. Back";
+          "0. Return to main menu";
         continueSession = true;
         level = 2;
         break;
 
       case '3':
-        message = "Enter your vote reference number to check status:";
+        message = "Type the payment reference from your confirmation message:";
         continueSession = true;
         level = 5;
         break;
 
       case '4':
-        message = "eBallot - Secure Mobile Voting\n" +
-          "Vote for your favorite contestants via USSD.\n" +
-          "Charges apply per vote.\n\n" +
-          "0. Back to Menu";
+        message = "Help - reply with a number:\n" +
+          "1. Vote with a contestant code\n" +
+          "2. Browse contests\n" +
+          "3. Check vote status\n" +
+          "0. Exit this session";
         continueSession = true;
         level = 1;
         break;
@@ -179,11 +182,13 @@ class ArkeselService {
         break;
 
       default:
-        message = "Invalid option. Please try again.\n\n" +
-          "1. Enter Contestant Code\n" +
-          "2. Browse Contests\n" +
-          "3. Check Vote Status\n" +
-          "4. Help";
+        message = "That number is not on the menu.\n" +
+          "Reply with a menu number:\n" +
+          "1. Vote with a contestant code\n" +
+          "2. Browse contests\n" +
+          "3. Check vote status\n" +
+          "4. Help\n" +
+          "0. Exit";
         continueSession = true;
         level = 1;
         break;
@@ -410,10 +415,10 @@ class ArkeselService {
 
     // Basic validation - codes should be alphanumeric, 3-10 characters
     if (!/^[A-Z0-9]{1,10}$/i.test(code)) {
-      const message = "Invalid code format.\n" +
-        "Please enter a valid contestant code.\n\n" +
+      const message = "That code is not valid.\n" +
+        "Type the contestant code again.\n" +
         "Example: BA001\n\n" +
-        "0. Back to Menu";
+        "0. Return to main menu";
 
       const currentState = {
         sessionID,
@@ -463,10 +468,9 @@ class ArkeselService {
       console.log(`📊 Database result for ${code}:`, contestant ? 'FOUND' : 'NOT FOUND'); // Debug log
 
       if (!contestant) {
-        const message = `Code not found: ${code}\n\n` +
-          "Please check the code and try again.\n\n" +
-          "1. Try Again\n" +
-          "0. Back to Menu";
+        const message = `No contestant found for code ${code}.\n` +
+          "Check the code and type it again.\n\n" +
+          "0. Return to main menu";
 
         const currentState = {
           sessionID,
@@ -495,8 +499,8 @@ class ArkeselService {
       if (contest.status !== 'ACTIVE' || contest.isPaused) {
         const message = `Sorry, voting is currently closed for:\n` +
           `${contest.title}\n\n` +
-          "1. Try Another Code\n" +
-          "0. Back to Menu";
+          "Type another contestant code to try again.\n" +
+          "0. Return to main menu";
 
         const currentState = {
           sessionID,
@@ -521,12 +525,12 @@ class ArkeselService {
       }
 
       // Show confirmation with full details
-      const message = `Vote for: ${contestant.name}\n\n` +
+      const message = `You chose: ${contestant.name}\n` +
         `Contest: ${contest.title}\n` +
         `Category: ${contestant.category.name}\n` +
         `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
-        `1. Continue\n` +
-        `0. Cancel`;
+        `1. Continue to choose vote quantity\n` +
+        `0. Cancel and return to menu`;
 
       const currentState = {
         sessionID,
@@ -561,10 +565,9 @@ class ArkeselService {
     } catch (error) {
       console.error('❌ Code entry error:', error);
 
-      const message = "An error occurred.\n" +
-        "Please try again.\n\n" +
-        "1. Try Again\n" +
-        "0. Back to Menu";
+      const message = "We could not check that code.\n" +
+        "Type the contestant code again.\n\n" +
+        "0. Return to main menu";
 
       const currentState = {
         sessionID,
@@ -600,10 +603,11 @@ class ArkeselService {
 
     if (userData === '1') {
       // Continue to amount entry
-      const message = `Enter number of votes:\n\n` +
-        `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n` +
-        `Min: 1 vote\n\n` +
-        `0. Cancel`;
+      const message = `How many votes do you want?\n` +
+        `Type a number from 1 to 100.\n` +
+        `Each vote costs GHS ${lastResponse.votePrice.toFixed(2)}.\n` +
+        `Total = number of votes x price.\n\n` +
+        `0. Cancel and return to menu`;
 
       const currentState = {
         sessionID,
@@ -636,11 +640,10 @@ class ArkeselService {
     }
 
     // Invalid input
-    const message = "Invalid option.\n\n" +
-      `Vote for: ${lastResponse.contestantName}\n` +
-      `Contest: ${lastResponse.contestTitle}\n\n` +
-      `1. Continue\n` +
-      `0. Cancel`;
+    const message = "That number is not a choice.\n" +
+      `Contestant: ${lastResponse.contestantName}\n` +
+      `Reply 1 to choose vote quantity.\n` +
+      `Reply 0 to cancel and return to menu.`;
 
     return {
       userID,
@@ -824,13 +827,13 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     return this.handleNewSession(sessionID, msisdn, userID, network);
   }
 
-  const voteCount = parseInt(userData);
+  const voteInput = userData.trim();
+  const voteCount = /^\d+$/.test(voteInput) ? Number(voteInput) : NaN;
 
   if (isNaN(voteCount) || voteCount < 1 || voteCount > 100) {
-    const message = `Invalid number of votes.\n` +
-      `Please enter 1-100.\n\n` +
-      `Price: GHS ${lastResponse.votePrice.toFixed(2)} per vote\n\n` +
-      `0. Cancel`;
+    const message = `Enter a whole number from 1 to 100.\n` +
+      `Each vote costs GHS ${lastResponse.votePrice.toFixed(2)}.\n` +
+      `Type 0 to cancel and return to menu.`;
 
     return {
       userID,
@@ -858,18 +861,15 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 
     const amount = lastResponse.votePrice * voteCount;
     const message = `Payment: GHS ${amount.toFixed(2)}\n\n` +
-      `${lastResponse.contestantName}\n` +
+      `Contestant: ${lastResponse.contestantName}\n` +
       `Votes: ${voteCount}\n\n` +
-      `Approve payment on your phone.\n\n` +
+      `NEXT: Check your phone for the MoMo payment request.\n` +
+      `Approve it with your MoMo PIN. Do not type a number here.\n` +
+      `Your vote counts after payment approval.\n\n` +
       `Ref: ${result.reference.substring(0, 15)}`;
-    // const message = `Processing payment...\n\n` +
-    //   `Voting for: ${lastResponse.contestantName}\n` +
-    //   `Contest: ${lastResponse.contestTitle}\n` +
-    //   `Votes: ${voteCount}\n` +
-    //   `Amount: GHS ${amount.toFixed(2)}\n\n` +
-    //   `Approve on your phone.\n` +
-    //   `Ref: ${result.reference.substring(0, 12)}...`;
 
+    // Prevent another input on this USSD session from starting a duplicate payment.
+    this.clearSession(sessionID);
     return {
       userID,
       sessionID,
@@ -880,10 +880,10 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 
   } catch (error) {
     console.error('❌ Payment initialization error:', error);
+    this.clearSession(sessionID);
     
-    const message = `Payment failed.\n\n` +
-      `Please try again.\n\n` +
-      `Error: ${error.message}`;
+    const message = `We could not start your payment.\n` +
+      `Please wait a moment, then dial ${this.getShortcode()} and try again.`;
 
     return {
       userID,
@@ -909,35 +909,35 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
       case '1':
         selectedContest = 'Best Artist 2025';
         // TODO: Fetch contestants from database
-        message = `${selectedContest} - Select contestant:\n` +
+        message = `${selectedContest}\nReply with contestant number:\n` +
           "1. Sarkodie\n" +
           "2. Stonebwoy\n" +
           "3. Shatta Wale\n\n" +
-          "#. Next Page\n" +
-          "0. Back";
+          "#. See more contestants\n" +
+          "0. Back to contest list";
         continueSession = true;
         level = 3;
         break;
 
       case '2':
         selectedContest = 'Miss Ghana 2025';
-        message = `${selectedContest} - Select contestant:\n` +
+        message = `${selectedContest}\nReply with contestant number:\n` +
           "1. Contestant A\n" +
           "2. Contestant B\n" +
           "3. Contestant C\n\n" +
-          "#. Next Page\n" +
-          "0. Back";
+          "#. See more contestants\n" +
+          "0. Back to contest list";
         continueSession = true;
         level = 3;
         break;
 
       case '3':
         selectedContest = 'Best Chef Contest';
-        message = `${selectedContest} - Select contestant:\n` +
+        message = `${selectedContest}\nReply with contestant number:\n` +
           "1. Chef Nana\n" +
           "2. Chef Kofi\n" +
           "3. Chef Ama\n\n" +
-          "0. Back";
+          "0. Back to contest list";
         continueSession = true;
         level = 3;
         break;
@@ -947,11 +947,11 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
         return this.handleNewSession(sessionID, msisdn, userID, network);
 
       default:
-        message = "Invalid option. Please select a valid contest.\n\n" +
+        message = "That number is not a contest.\nReply with a contest number:\n" +
           "1. Best Artist 2025\n" +
           "2. Miss Ghana 2025\n" +
           "3. Best Chef Contest\n\n" +
-          "0. Back";
+          "0. Return to main menu";
         continueSession = true;
         level = 2;
         break;
@@ -992,36 +992,35 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
 
     if (userData === '0') {
       // Go back to contest selection
-      message = "Select a contest to vote:\n" +
+      message = "Choose a contest. Reply with its number:\n" +
         "1. Best Artist 2025\n" +
         "2. Miss Ghana 2025\n" +
         "3. Best Chef Contest\n\n" +
-        "0. Back";
+        "0. Return to main menu";
       level = 2;
       continueSession = true;
     } else if (userData === '#') {
       // Handle pagination if needed
-      message = "Next page of contestants...\n" +
+      message = "More contestants. Reply with contestant number:\n" +
         "4. Contestant D\n" +
         "5. Contestant E\n\n" +
-        "*. Previous Page\n" +
-        "0. Back";
+        "*. Go to previous page\n" +
+        "0. Back to contest list";
       level = 3;
       continueSession = true;
     } else if (['1', '2', '3', '4', '5'].includes(userData)) {
       // Valid contestant selection
       selectedContestant = userData;
-      message = `Enter amount to vote (Min: GHS 1.00):\n\n` +
-        "Vote costs apply.\n" +
-        "0. Cancel";
+      message = `Type the amount to spend in GHS (minimum 1.00).\n` +
+        `0. Cancel and return to main menu`;
       level = 4;
       continueSession = true;
     } else {
-      message = "Invalid selection. Please try again.\n\n" +
+      message = "That number is not a contestant.\nReply with a contestant number:\n" +
         "1. Contestant A\n" +
         "2. Contestant B\n" +
         "3. Contestant C\n\n" +
-        "0. Back";
+        "0. Back to contest list";
       level = 3;
       continueSession = true;
     }
@@ -1063,7 +1062,8 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
     const amount = parseFloat(userData);
 
     if (isNaN(amount) || amount < 1) {
-      const message = "Invalid amount. Please enter a valid amount (Min: GHS 1.00):\n\n0. Cancel";
+      const message = "Enter an amount of at least GHS 1.00.\n" +
+        "0. Cancel and return to main menu";
 
       const currentState = {
         sessionID,
