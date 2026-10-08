@@ -534,11 +534,11 @@ class ArkeselService {
       const displayCategory = contestant.category.name.length > 10
         ? `${contestant.category.name.slice(0, 7)}...`
         : contestant.category.name;
-      const message = `Nominee: ${displayName}\n` +
+      const message = `1. Yes\n` +
+        `2. No\n\n` +
+        `Nominee: ${displayName}\n` +
         `Category: ${displayCategory}\n` +
-        `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
-        `1. Yes\n` +
-        `2. No`;
+        `Price: GHS ${contest.votePrice.toFixed(2)} per vote`;
 
       const currentState = {
         sessionID,
