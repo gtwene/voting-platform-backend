@@ -537,8 +537,8 @@ class ArkeselService {
       const message = `Nominee: ${displayName}\n` +
         `Category: ${displayCategory}\n` +
         `Price: GHS ${contest.votePrice.toFixed(2)} per vote\n\n` +
-        `1. Confirm nominee\n` +
-        `0. Cancel`;
+        `1. Yes\n` +
+        `2. No`;
 
       const currentState = {
         sessionID,
@@ -604,9 +604,15 @@ class ArkeselService {
    * Handle code confirmation
    */
   handleCodeConfirmation(sessionID, userID, msisdn, userData, network, userResponseTracker, lastResponse) {
-    if (userData === '0') {
-      // Cancel - back to main menu
-      return this.handleNewSession(sessionID, msisdn, userID, network);
+     if (userData === '2') {
+       this.clearSession(sessionID);
+       return {
+         userID,
+         sessionID,
+         message: 'Vote cancelled. Thank you.',
+         continueSession: false,
+         msisdn,
+       };
     }
 
     if (userData === '1') {
@@ -646,8 +652,7 @@ class ArkeselService {
     }
 
     // Invalid input
-    const message = "Reply 1 to confirm this nominee.\n" +
-      "Reply 0 to cancel.";
+    const message = "Reply 1 for Yes, or 2 for No.";
 
     return {
       userID,
