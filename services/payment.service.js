@@ -199,9 +199,9 @@ class PaymentService {
           // const delay = 1000; // 1 second
           // console.log(`⏳ Waiting ${delay}ms before calling AppsNmobile API...`);
           // await new Promise(resolve => setTimeout(resolve, delay));
-          // Network-specific delays (restore original working values)
+          // Network-specific delays
           if (network === 'MTN') {
-            const delay = 1000; // 1 second for MTN (works now)
+            const delay = 2500; // 2.5 seconds (within 1.5s - 3s range)
             console.log(`⏳ MTN detected - waiting ${delay}ms before calling AppsNmobile API...`);
             await new Promise(resolve => setTimeout(resolve, delay));
           } else {
