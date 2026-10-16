@@ -873,8 +873,8 @@ async handleCodeAmountEntry(sessionID, userID, msisdn, userData, network, userRe
       ? `${lastResponse.contestantName.slice(0, 21)}...`
       : lastResponse.contestantName;
     const message = `GHS ${amount.toFixed(2)} for ${voteCount} vote(s): ${contestantName}\n` +
-      `Check phone for MoMo request. Approve with PIN.\n` +
-      `Do not reply here. Vote counts after approval.`;
+      `Tap Dismiss now.\n` +
+      `Approve the MoMo prompt with your PIN.`;
 
     // Prevent another input on this USSD session from starting a duplicate payment.
     this.clearSession(sessionID);
