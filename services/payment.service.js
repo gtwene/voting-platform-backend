@@ -199,12 +199,10 @@ class PaymentService {
           // const delay = 1000; // 1 second
           // console.log(`⏳ Waiting ${delay}ms before calling AppsNmobile API...`);
           // await new Promise(resolve => setTimeout(resolve, delay));
-          // Network-specific delays
+          // Network-specific delays (restore original working values)
           if (network === 'MTN') {
-            // MTN requires 5 seconds delay on 3G so the voting USSD session 
-            // completely terminates on the handset before pushing the MoMo prompt.
-            const delay = 5000;
-            console.log(`⏳ MTN detected - waiting ${delay}ms for USSD session to fully close before calling AppsNmobile API...`);
+            const delay = 1000; // 1 second for MTN (works now)
+            console.log(`⏳ MTN detected - waiting ${delay}ms before calling AppsNmobile API...`);
             await new Promise(resolve => setTimeout(resolve, delay));
           } else {
             const delay = 2000; // 2 seconds for Vodafone/AirtelTigo (original working value)
