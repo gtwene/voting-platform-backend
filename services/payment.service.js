@@ -201,7 +201,7 @@ class PaymentService {
           // await new Promise(resolve => setTimeout(resolve, delay));
           // Network-specific delays
           if (network === 'MTN') {
-            const delay = 3000; // 3.0 seconds for user to dismiss USSD screen
+            const delay = 2500; // 2.5 seconds for user to dismiss USSD screen
             console.log(`⏳ MTN detected - waiting ${delay}ms before calling AppsNmobile API...`);
             await new Promise(resolve => setTimeout(resolve, delay));
           } else {
