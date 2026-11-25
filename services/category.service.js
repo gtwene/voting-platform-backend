@@ -49,11 +49,11 @@ class CategoryService {
       return category;
     }
 
-    // Check if contest belongs to user
+    // Check if contest belongs to user or user's host
     const contest = await prisma.contest.findFirst({
       where: {
         id: contestId,
-        userId,
+        OR: [{ userId }, { host: { userId } }],
       },
     });
 
@@ -154,11 +154,11 @@ class CategoryService {
       return categories;
     }
 
-    // Check if contest belongs to user
+    // Check if contest belongs to user or user's host
     const contest = await prisma.contest.findFirst({
       where: {
         id: contestId,
-        userId,
+        OR: [{ userId }, { host: { userId } }],
       },
     });
 

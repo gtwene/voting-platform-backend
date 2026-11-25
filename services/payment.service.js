@@ -669,7 +669,7 @@ class PaymentService {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
@@ -726,7 +726,7 @@ class PaymentService {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 

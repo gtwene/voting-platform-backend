@@ -229,7 +229,7 @@ class VoteService {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
@@ -372,7 +372,7 @@ class VoteService {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
@@ -438,7 +438,7 @@ class VoteService {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
@@ -485,7 +485,10 @@ static async deleteVote(voteId, userId, userRole) {
 
   if (userRole !== USER_ROLES.SUPER_ADMIN) {
     const contest = await prisma.contest.findFirst({
-      where: { id: vote.contestId, userId },
+      where: {
+        id: vote.contestId,
+        OR: [{ userId }, { host: { userId } }],
+      },
     });
     if (!contest) throw new Error('You do not have access to delete this vote');
   }
@@ -521,7 +524,10 @@ static async bulkDeleteVotes(filters, userId, userRole) {
   if (userRole !== USER_ROLES.SUPER_ADMIN) {
     if (!contestId) throw new Error('contestId is required');
     const contest = await prisma.contest.findFirst({
-      where: { id: contestId, userId },
+      where: {
+        id: contestId,
+        OR: [{ userId }, { host: { userId } }],
+      },
     });
     if (!contest) throw new Error('You do not have access to this contest');
   }
@@ -578,7 +584,10 @@ static async bulkDeleteVotes(filters, userId, userRole) {
 static async recalculateVoteCounts(contestId, userId, userRole) {
   if (userRole !== USER_ROLES.SUPER_ADMIN) {
     const contest = await prisma.contest.findFirst({
-      where: { id: contestId, userId },
+      where: {
+        id: contestId,
+        OR: [{ userId }, { host: { userId } }],
+      },
     });
     if (!contest) throw new Error('Contest not found or no access');
   }

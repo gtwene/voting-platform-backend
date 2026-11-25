@@ -13,15 +13,17 @@ class ContestService {
   static async createContest(userId, contestData, bannerFile = null) {
     const { hostId, title, description, startDate, endDate, votePrice } = contestData;
 
-    // Verify host belongs to user or user has permission
-    const host = await prisma.host.findFirst({
-      where: {
-        id: hostId,
-        userId,
-      },
+    // Look up the host so the contest is owned by the host's owner
+    const targetHost = await prisma.host.findUnique({
+      where: { id: hostId },
+      select: { id: true, userId: true },
     });
 
-    if (!host) {
+    if (!targetHost) {
+      throw new Error('Host not found');
+    }
+
+    if (targetHost.userId !== userId) {
       // Check if user has permission to create contests for this host
       const hasPermission = await PermissionService.hasPermission(
         userId,
@@ -35,11 +37,11 @@ class ContestService {
       }
     }
 
-    // Create contest
+    // Create contest owned by the host's owner
     const contest = await prisma.contest.create({
       data: {
         hostId,
-        userId,
+        userId: targetHost.userId,
         title,
         description,
         banner: bannerFile,
@@ -128,23 +130,29 @@ class ContestService {
     const skip = (page - 1) * pageSize;
     const take = parseInt(pageSize);
 
-    // Build where clause
-    const where = { userId };
+    // Build where clause — include contests created by the user OR belonging to hosts owned by the user
+    const ownershipFilter = {
+      OR: [
+        { userId },
+        { host: { userId } },
+      ],
+    };
 
-    if (status) {
-      where.status = status;
-    }
-
-    if (hostId) {
-      where.hostId = hostId;
-    }
-
-    if (search) {
-      where.OR = [
-        { title: { contains: search } },
-        { description: { contains: search } },
-      ];
-    }
+    const where = {
+      AND: [
+        ownershipFilter,
+        ...(status ? [{ status }] : []),
+        ...(hostId ? [{ hostId }] : []),
+        ...(search
+          ? [{
+              OR: [
+                { title: { contains: search } },
+                { description: { contains: search } },
+              ],
+            }]
+          : []),
+      ],
+    };
 
     // Get contests and total count
     const [contests, total] = await Promise.all([
@@ -156,6 +164,7 @@ class ContestService {
               id: true,
               name: true,
               logo: true,
+              userId: true,
             },
           },
           _count: {
@@ -230,11 +239,14 @@ class ContestService {
       return contest;
     }
 
-    // Check ownership
+    // Check ownership (contest creator or host owner)
     const ownedContest = await prisma.contest.findFirst({
       where: {
         id: contestId,
-        userId,
+        OR: [
+          { userId },
+          { host: { userId } },
+        ],
       },
       include: {
         host: {
@@ -657,6 +669,7 @@ static async getPublicContest(contestId) {
               id: true,
               name: true,
               logo: true,
+              userId: true,
             },
           },
           _count: {
@@ -672,11 +685,14 @@ static async getPublicContest(contestId) {
       return updatedContest;
     }
 
-    // Check ownership
+    // Check ownership (contest creator or host owner)
     const existingContest = await prisma.contest.findFirst({
       where: {
         id: contestId,
-        userId,
+        OR: [
+          { userId },
+          { host: { userId } },
+        ],
       },
     });
 
@@ -700,6 +716,7 @@ static async getPublicContest(contestId) {
               id: true,
               name: true,
               logo: true,
+              userId: true,
             },
           },
           _count: {
@@ -781,7 +798,13 @@ static async getContestResults(contestId, userId, userRole = null) {
   // Build where clause based on role
   const where = userRole === ROLES.SUPER_ADMIN
     ? { id: contestId }
-    : { id: contestId, userId };
+    : {
+        id: contestId,
+        OR: [
+          { userId },
+          { host: { userId } },
+        ],
+      };
 
   // If not super admin, check ownership first
   if (userRole !== ROLES.SUPER_ADMIN) {
@@ -888,11 +911,14 @@ static async getContestResults(contestId, userId, userRole = null) {
       return { message: 'Contest deleted successfully' };
     }
 
-    // Check ownership
+    // Check ownership (contest creator or host owner)
     const contest = await prisma.contest.findFirst({
       where: {
         id: contestId,
-        userId,
+        OR: [
+          { userId },
+          { host: { userId } },
+        ],
       },
       include: {
         _count: {
@@ -983,11 +1009,14 @@ static async getContestResults(contestId, userId, userRole = null) {
       return updatedContest;
     }
 
-    // Check ownership
+    // Check ownership (contest creator or host owner)
     const contest = await prisma.contest.findFirst({
       where: {
         id: contestId,
-        userId,
+        OR: [
+          { userId },
+          { host: { userId } },
+        ],
       },
     });
 
@@ -1052,11 +1081,14 @@ static async getContestResults(contestId, userId, userRole = null) {
       return updatedContest;
     }
 
-    // Check ownership
+    // Check ownership (contest creator or host owner)
     const contest = await prisma.contest.findFirst({
       where: {
         id: contestId,
-        userId,
+        OR: [
+          { userId },
+          { host: { userId } },
+        ],
       },
     });
 
@@ -1111,11 +1143,14 @@ static async getContestResults(contestId, userId, userRole = null) {
         throw new Error('Contest not found');
       }
     } else {
-      // Check ownership
+      // Check ownership (contest creator or host owner)
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [
+            { userId },
+            { host: { userId } },
+          ],
         },
       });
 

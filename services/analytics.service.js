@@ -216,12 +216,12 @@ summary: {
    * Returns detailed analytics for a specific contest
    */
   async getContestAnalytics(contestId, userId, userRole = null) {
-    // Verify access
+    // Verify access (contest creator or host owner)
     if (userRole !== USER_ROLES.SUPER_ADMIN) {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
@@ -332,12 +332,12 @@ return {
    * Returns vote and payment analytics for a specific date
    */
   async getDailyAnalytics(contestId, date, userId, userRole = null) {
-    // Verify access
+    // Verify access (contest creator or host owner)
     if (userRole !== USER_ROLES.SUPER_ADMIN) {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
@@ -393,12 +393,12 @@ return {
    * Returns payment statistics grouped by method and status
    */
   async getPaymentAnalytics(contestId, userId, userRole = null) {
-    // Verify access
+    // Verify access (contest creator or host owner)
     if (userRole !== USER_ROLES.SUPER_ADMIN) {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
@@ -448,12 +448,12 @@ return {
    * Returns all votes with voter details
    */
   async getVoterHistory(contestId, userId, userRole = null) {
-    // Verify access
+    // Verify access (contest creator or host owner)
     if (userRole !== USER_ROLES.SUPER_ADMIN) {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
@@ -502,12 +502,12 @@ return {
    * Returns aggregated voter statistics
    */
   async getVoterStatistics(contestId, userId, userRole = null) {
-    // Verify access
+    // Verify access (contest creator or host owner)
     if (userRole !== USER_ROLES.SUPER_ADMIN) {
       const contest = await prisma.contest.findFirst({
         where: {
           id: contestId,
-          userId,
+          OR: [{ userId }, { host: { userId } }],
         },
       });
 
