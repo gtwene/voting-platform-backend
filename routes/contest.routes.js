@@ -14,6 +14,7 @@ const { protect } = require('../middlewares/auth.middlewares');
 
 // Public Routes
 router.get('/public', ContestController.getPublicContests);
+router.get('/public-stats', ContestController.getPublicStats);
 router.get('/:id/public', validators.uuidParam, validate, ContestController.getPublicContest);
 
 // Protected Routes

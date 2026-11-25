@@ -1,5 +1,6 @@
 const ContestService = require('../services/contest.service');
 const ApiResponse = require('../utils/response.util');
+const prisma = require('../config/database');
 
 /**
  * Contest Controller
@@ -43,6 +44,30 @@ static async getPublicContests(req, res, next) {
     next(error);
   }
 }
+
+  /**
+   * Get public platform statistics for landing page
+   * GET /api/contests/public-stats
+   */
+  static async getPublicStats(req, res, next) {
+    try {
+      const [organizations, votesAgg] = await Promise.all([
+        prisma.host.count({ where: { isActive: true } }),
+        prisma.vote.aggregate({
+          where: { status: 'COMPLETED' },
+          _sum: { voteCount: true },
+        }),
+      ]);
+
+      return ApiResponse.success(res, 200, 'Public stats retrieved successfully', {
+        organizations,
+        votesCast: votesAgg._sum.voteCount || 0,
+        uptime: 99.9,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 
   /**
    * Get current user's contests
